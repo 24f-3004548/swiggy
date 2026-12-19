@@ -1,0 +1,81 @@
+import type { DemoPool, Hub, MenuItem, Restaurant } from "@/lib/demo/fixture";
+import { formatRupees, ordinalWord } from "@/lib/demo/format";
+
+/** Structural subset of `Quote` from `@/lib/pricing`. */
+export type PoolPreviewQuote = { deliveryFeePaise: number; totalPaise: number };
+
+type Props = {
+  pool: DemoPool;
+  restaurant: Restaurant;
+  hub: Hub;
+  /** The sample item the totals refer to. */
+  item: MenuItem;
+  /** Quote at the current participant count. Omit until pricing is connected. */
+  current?: PoolPreviewQuote;
+  /** Quote if the viewer joined as the next participant. */
+  projected?: PoolPreviewQuote;
+};
+
+/**
+ * Read-only preview of a simulated pool. There is no join action or countdown
+ * because no real membership or closing time exists yet.
+ */
+export function PoolPreview({ pool, restaurant, hub, item, current, projected }: Props) {
+  const next = ordinalWord(pool.activeParticipants + 1);
+  const projectedSaves = current && projected && projected.deliveryFeePaise < current.deliveryFeePaise;
+
+  return (
+    <article
+      aria-labelledby={`pool-${pool.id}`}
+      className="flex flex-col rounded-2xl border border-border p-5 sm:p-6"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <h3 id={`pool-${pool.id}`} className="text-lg font-semibold tracking-tight">
+          <span className="text-secondary">Demo · </span>
+          {restaurant.name}
+        </h3>
+        <p className="shrink-0 text-sm font-medium">{hub.name}</p>
+      </div>
+
+      <div className="mt-5 flex items-center gap-3">
+        <div aria-hidden="true" className="flex -space-x-1.5">
+          {Array.from({ length: pool.activeParticipants }, (_, i) => (
+            <span key={i} className="size-6 rounded-full border-2 border-background bg-brand" />
+          ))}
+        </div>
+        <p className="text-2xl font-semibold tabular-nums">
+          {pool.activeParticipants} joined
+        </p>
+      </div>
+
+      {current ? (
+        <dl className="mt-5 space-y-3 border-t border-border pt-5 text-[15px]">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-secondary">Delivery each now</dt>
+            <dd className="font-semibold tabular-nums">{formatRupees(current.deliveryFeePaise)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-secondary">{item.name} total now</dt>
+            <dd className="font-semibold tabular-nums">{formatRupees(current.totalPaise)}</dd>
+          </div>
+          {projected && projectedSaves ? (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-secondary">If you joined as {next}</dt>
+              <dd className="font-semibold tabular-nums">{formatRupees(projected.totalPaise)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
+
+      {projected && projectedSaves ? (
+        <p className="mt-4 text-[15px]">
+          Join as the {next} student for estimated {formatRupees(projected.deliveryFeePaise)} delivery
+        </p>
+      ) : null}
+
+      <p className="mt-5 text-sm text-secondary">
+        Sample pool for this preview. Joining isn&apos;t available in the demo yet.
+      </p>
+    </article>
+  );
+}

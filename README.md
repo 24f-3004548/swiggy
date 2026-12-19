@@ -27,3 +27,7 @@ DineTogether would help students find others who want to share a meal or explore
 - Be transparent about estimates and avoid promising delivery times the service cannot guarantee.
 
 This repository describes a product concept informed by the accompanying research and design brief; it does not imply these features are currently available in Swiggy.
+
+## Working in this repository
+
+Start with [product context](context.md) and [design guidance](design.md). The [implementation plan](implementation-plan.md) describes the full pilot. The [work plan](work-plan.md) gives the current build order, file ownership and acceptance checks. Codex and Claude workers share [agent instructions](AGENTS.md).

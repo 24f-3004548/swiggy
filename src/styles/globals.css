@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #ffffff;
+  --color-foreground: #141414;
+  --color-secondary: #5f5f5f;
+  --color-muted: #8a8a8a;
+  --color-surface: #f5f5f5;
+  --color-elevated: #fafafa;
+  --color-border: #e5e5e5;
+  --color-border-strong: #d4d4d4;
+  --color-brand: #fc8019;
+  --color-success: #16803d;
+  --color-warning: #b45309;
+  --color-error: #dc2626;
+}
+
+:root {
+  color-scheme: light;
+  --nav-height: 4rem;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+:where(a, button, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Visible focus for visually hidden native radios inside option cards. */
+.option-card:has(input:focus-visible) {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(20 20 20 / 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,6 +1,6 @@
 # Swiggy Quad Implementation Plan
 
-This plan combines the core Swiggy Quad concept with the features in the research report, including **Zero-Wait** and **DineTogether**. Build in dependency order; each phase should result in a usable, testable increment.
+This plan covers Swiggy Quad through the campus pilot, including **Zero-Wait** and **DineTogether**. Each area has a readiness check. Follow the [work plan](work-plan.md) for execution order and worker assignments. The competition demo brings Food Guide and basic aggregate reporting forward after pooled checkout.
 
 ## 1. Foundation and campus setup
 
