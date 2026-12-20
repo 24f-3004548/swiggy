@@ -1,8 +1,8 @@
 import type { DemoPool, Hub, MenuItem, Restaurant } from "@/lib/demo/fixture";
 import { formatRupees, ordinalWord } from "@/lib/demo/format";
+import type { Quote } from "@/lib/pricing";
 
-/** Structural subset of `Quote` from `@/lib/pricing`. */
-export type PoolPreviewQuote = { deliveryFeePaise: number; totalPaise: number };
+type PoolPreviewQuote = Pick<Quote, "participants" | "deliveryFeePaise" | "totalPaise">;
 
 type Props = {
   pool: DemoPool;
@@ -10,7 +10,7 @@ type Props = {
   hub: Hub;
   /** The sample item the totals refer to. */
   item: MenuItem;
-  /** Quote at the current participant count. Omit until pricing is connected. */
+  budgetPaise: number | null;
   current?: PoolPreviewQuote;
   /** Quote if the viewer joined as the next participant. */
   projected?: PoolPreviewQuote;
@@ -20,9 +20,9 @@ type Props = {
  * Read-only preview of a simulated pool. There is no join action or countdown
  * because no real membership or closing time exists yet.
  */
-export function PoolPreview({ pool, restaurant, hub, item, current, projected }: Props) {
+export function PoolPreview({ pool, restaurant, hub, item, budgetPaise, current, projected }: Props) {
   const next = ordinalWord(pool.activeParticipants + 1);
-  const projectedSaves = current && projected && projected.deliveryFeePaise < current.deliveryFeePaise;
+  const hasBudget = budgetPaise !== null;
 
   return (
     <article
@@ -48,30 +48,33 @@ export function PoolPreview({ pool, restaurant, hub, item, current, projected }:
         </p>
       </div>
 
-      {current ? (
-        <dl className="mt-5 space-y-3 border-t border-border pt-5 text-[15px]">
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-secondary">Delivery each now</dt>
-            <dd className="font-semibold tabular-nums">{formatRupees(current.deliveryFeePaise)}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-secondary">{item.name} total now</dt>
-            <dd className="font-semibold tabular-nums">{formatRupees(current.totalPaise)}</dd>
-          </div>
-          {projected && projectedSaves ? (
+      {current && projected ? (
+        <>
+          <p className="mt-5 text-sm font-medium">Estimated costs per student</p>
+          <dl className="mt-5 space-y-3 border-t border-border pt-5 text-[15px]">
             <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-secondary">If you joined as {next}</dt>
+              <dt className="text-secondary">Delivery each now</dt>
+              <dd className="font-semibold tabular-nums">{formatRupees(current.deliveryFeePaise)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-secondary">{item.name} total now</dt>
+              <dd className="font-semibold tabular-nums">{formatRupees(current.totalPaise)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-secondary">Total as the {next} student</dt>
               <dd className="font-semibold tabular-nums">{formatRupees(projected.totalPaise)}</dd>
             </div>
-          ) : null}
-        </dl>
-      ) : null}
-
-      {projected && projectedSaves ? (
-        <p className="mt-4 text-[15px]">
-          Join as the {next} student for estimated {formatRupees(projected.deliveryFeePaise)} delivery
-        </p>
-      ) : null}
+          </dl>
+          <p className="mt-4 text-[15px]">
+            With {projected.participants} students, delivery would be {formatRupees(projected.deliveryFeePaise)} each.
+            {hasBudget && (projected.totalPaise <= budgetPaise
+              ? " The projected total fits your budget."
+              : " The projected total exceeds your budget.")}
+          </p>
+        </>
+      ) : (
+        <p className="mt-4 text-secondary">Price estimate unavailable.</p>
+      )}
 
       <p className="mt-5 text-sm text-secondary">
         Sample pool for this preview. Joining isn&apos;t available in the demo yet.

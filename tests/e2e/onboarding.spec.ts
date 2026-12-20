@@ -25,6 +25,12 @@ async function expectGate2Preview(page: Page) {
   const pool = page.getByRole("article", { name: "Demo · Midnight Biryani" });
   await expect(pool).toContainText("3 joined");
   await expect(pool).toContainText("Gate 2");
+  await expect(pool.locator("dl div")).toHaveText([
+    /Delivery each now\s*₹10$/,
+    /Spicy Paneer Rice Bowl total now\s*₹150$/,
+    /Total as the fourth student\s*₹140$/,
+  ]);
+  await expect(pool).toContainText("With 4 students, delivery would be ₹0 each.");
   // No interactive join or countdown without real membership.
   await expect(pool.getByRole("button")).toHaveCount(0);
   await expect(pool).not.toContainText(/closes in/i);
@@ -37,8 +43,17 @@ test("first visit prompts for campus setup and saves the hub", async ({ page }) 
   await completeOnboarding(page, "Gate 2");
   await expectGate2Preview(page);
   await expect(page.getByText("Vegetarian · Up to ₹150 a meal")).toBeVisible();
+  await expect(page.getByText(/projected total fits your budget/)).toBeVisible();
   await expect(page.getByText("Fits your vegetarian preference")).toBeVisible();
   await expect(page.getByRole("main").getByText("Simulated", { exact: true }).first()).toBeVisible();
+});
+
+test("budget feedback uses the projected total", async ({ page }) => {
+  await completeOnboarding(page, "Gate 2");
+  await page.getByRole("link", { name: "Edit preferences" }).click();
+  await page.getByRole("radio", { name: "Up to ₹100" }).check();
+  await page.getByRole("button", { name: /Save/ }).click();
+  await expect(page.getByText(/projected total exceeds your budget/)).toBeVisible();
 });
 
 test("onboarding requires a pickup hub", async ({ page }) => {

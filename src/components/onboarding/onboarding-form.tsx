@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { TriangleAlert } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
-import { savePreferences, usePreferences } from "@/components/use-preferences";
+import { useSession } from "@/components/session/session-provider";
+import { StatePanel } from "@/components/ui/state-panel";
+import { usePreferences } from "@/components/use-preferences";
 import { DEMO_CAMPUSES, findCampus } from "@/lib/demo/fixture";
 import { formatRupees } from "@/lib/demo/format";
 import {
@@ -17,9 +19,28 @@ import {
 
 export function OnboardingForm() {
   const { state } = usePreferences();
+  const { retry } = useSession();
 
   if (state.status === "loading") {
     return <div aria-busy="true" aria-label="Loading your settings" className="h-96" />;
+  }
+  if (state.status === "session-error") {
+    return (
+      <StatePanel
+        tone="error"
+        title="Couldn't load your session"
+        body={state.message}
+        action={{ label: "Try again", onClick: retry }}
+      />
+    );
+  }
+  if (state.status === "signed-out") {
+    return (
+      <StatePanel
+        title="Sign in to save your campus"
+        action={{ label: "Sign in", href: "/login?next=/onboarding" }}
+      />
+    );
   }
 
   const saved = state.status === "ready" ? state.preferences : null;
@@ -37,6 +58,7 @@ type FormProps = { saved: Preferences | null; recovered: boolean };
 
 function Form({ saved, recovered }: FormProps) {
   const router = useRouter();
+  const { save } = usePreferences();
   const hubErrorRef = useRef<HTMLFieldSetElement>(null);
 
   const onlyCampus = DEMO_CAMPUSES.length === 1 ? DEMO_CAMPUSES[0] : undefined;
@@ -45,27 +67,32 @@ function Form({ saved, recovered }: FormProps) {
   const [dietary, setDietary] = useState<DietaryPreference | null>(saved?.dietary ?? null);
   const [budgetPaise, setBudgetPaise] = useState<number | null>(saved?.budgetPaise ?? null);
   const [hubError, setHubError] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const campus = findCampus(campusId);
   const editing = saved !== null;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!campus || !campus.hubs.some((hub) => hub.id === hubId)) {
       setHubError(true);
       hubErrorRef.current?.querySelector("input")?.focus();
       return;
     }
-    if (!savePreferences({ campusId: campus.id, hubId, dietary, budgetPaise })) {
-      setSaveFailed(true);
+    setSaveError(null);
+    setSaving(true);
+    const result = await save({ campusId: campus.id, hubId, dietary, budgetPaise });
+    if (!result.ok) {
+      setSaving(false);
+      setSaveError(result.message);
       return;
     }
     router.push("/");
   };
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-2xl">
+    <form onSubmit={(event) => void submit(event)} noValidate className="max-w-2xl">
       {recovered ? (
         <div role="alert" className="mb-8 flex gap-3 rounded-xl border border-border-strong bg-elevated p-4 text-[15px]">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
@@ -186,9 +213,10 @@ function Form({ saved, recovered }: FormProps) {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <button
             type="submit"
-            className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-foreground px-6 text-base font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75 sm:flex-none"
+            disabled={saving}
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-foreground px-6 text-base font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75 disabled:cursor-wait disabled:opacity-70 sm:flex-none"
           >
-            {editing ? "Save changes" : "Save and see food"}
+            {saving ? "Saving…" : editing ? "Save changes" : "Save and see food"}
           </button>
           {editing ? (
             <Link
@@ -199,9 +227,9 @@ function Form({ saved, recovered }: FormProps) {
             </Link>
           ) : null}
         </div>
-        {saveFailed ? (
+        {saveError ? (
           <p role="alert" className="mt-3 text-sm text-error">
-            Couldn&apos;t save. Try again.
+            {saveError}
           </p>
         ) : null}
       </div>

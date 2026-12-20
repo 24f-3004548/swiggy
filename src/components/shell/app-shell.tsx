@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { AccountStatus } from "./account-status";
+import { HeaderSearch } from "./header-search";
 import { HubSwitcher } from "./hub-switcher";
 import { BottomNav, SidebarNav } from "./nav-links";
 import { Wordmark } from "./wordmark";
@@ -21,9 +23,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="mt-8">
             <SidebarNav />
           </div>
-          <p className="mt-auto px-3 text-[13px] leading-snug text-secondary">
-            Demo mode. Restaurants, pools and prices are simulated. Nothing is ordered or charged.
-          </p>
+          <div className="mt-auto">
+            <AccountStatus />
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col">
@@ -33,8 +35,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Wordmark />
               </div>
               <div className="flex min-w-0 justify-end lg:flex-1 lg:justify-start">
-                <HubSwitcher />
+                <Suspense fallback={<div aria-hidden="true" className="h-10 w-36 rounded-lg bg-surface" />}>
+                  <HubSwitcher />
+                </Suspense>
               </div>
+              <Suspense fallback={null}>
+                <HeaderSearch />
+              </Suspense>
             </div>
           </header>
 

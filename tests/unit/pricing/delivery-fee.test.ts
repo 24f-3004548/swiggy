@@ -20,6 +20,12 @@ describe('getDeliveryFeePerStudent', () => {
     expect(getDeliveryFeePerStudent(Number.MAX_SAFE_INTEGER)).toBe(0)
   })
 
+  it('rejects a sparse schedule even when the requested tier exists', () => {
+    const sparse = new Array<number>(4)
+    sparse[0] = 4000
+    expect(() => getDeliveryFeePerStudent(1, sparse as unknown as FeeSchedule)).toThrow(RangeError)
+  })
+
   it('reads each tier from a custom schedule', () => {
     const schedule: FeeSchedule = [5001, 3333, 1, 7]
     expect(getDeliveryFeePerStudent(1, schedule)).toBe(5001)

@@ -1,0 +1,81 @@
+/**
+ * Browser calls to Worker B's same-origin JSON API. Success bodies are the
+ * object itself; failures carry `{ error: { code, message } }` with safe copy.
+ */
+import type { Preferences } from "@/lib/demo/preferences";
+import type { Cart, CartLine, Catalog, Session } from "./types";
+
+const TIMEOUT_MS = 10_000;
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+
+  /** The endpoint is missing or the server can't serve it (unconfigured, down). */
+  get unavailable() {
+    return this.status === 0 || this.status === 404 || this.status === 501 || this.status === 503;
+  }
+}
+
+const FALLBACK_MESSAGE = "Something went wrong. Try again.";
+
+async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const { json, ...rest } = init ?? {};
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...rest,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: controller.signal,
+      headers: json === undefined ? rest.headers : { "content-type": "application/json", ...rest.headers },
+      body: json === undefined ? rest.body : JSON.stringify(json),
+    });
+  } catch {
+    throw new ApiError(0, "network", "Couldn't reach Quad. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    // Non-JSON (e.g. an HTML 404 before the route exists). Handled below.
+  }
+
+  if (!response.ok) {
+    const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+    throw new ApiError(
+      response.status,
+      typeof error?.code === "string" ? error.code : `http_${response.status}`,
+      typeof error?.message === "string" ? error.message : FALLBACK_MESSAGE,
+    );
+  }
+  if (body === null || typeof body !== "object") {
+    throw new ApiError(response.status, "invalid_response", FALLBACK_MESSAGE);
+  }
+  return body as T;
+}
+
+export const api = {
+  getSession: () => request<Session>("/api/session"),
+  signIn: (email: string, password: string) =>
+    request<Session>("/api/session", { method: "POST", json: { email, password } }),
+  signOut: () => request<Session>("/api/session", { method: "DELETE" }),
+  putPreferences: (preferences: Preferences) =>
+    request<Preferences>("/api/preferences", { method: "PUT", json: preferences }),
+  getCatalog: (hubId: string) =>
+    request<Catalog>(`/api/catalog?hubId=${encodeURIComponent(hubId)}`),
+  getCart: (hubId: string) => request<Cart>(`/api/cart?hubId=${encodeURIComponent(hubId)}`),
+  putCart: (hubId: string, version: number, lines: CartLine[]) =>
+    request<Cart>("/api/cart", { method: "PUT", json: { hubId, version, lines } }),
+};

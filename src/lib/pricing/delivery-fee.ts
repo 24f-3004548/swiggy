@@ -9,7 +9,9 @@ export function assertFeeSchedule(schedule: FeeSchedule): void {
   if (!Array.isArray(schedule) || schedule.length !== 4) {
     throw new RangeError('fee schedule must contain exactly four entries')
   }
-  schedule.forEach((fee, index) => assertPaise(fee, `fee schedule entry ${index + 1}`))
+  for (const [index, fee] of schedule.entries()) {
+    assertPaise(fee, `fee schedule entry ${index + 1}`)
+  }
 }
 
 export function getDeliveryFeePerStudent(

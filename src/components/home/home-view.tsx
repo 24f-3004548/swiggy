@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowRight, TriangleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Search, TriangleAlert } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
+import { useMarketplace } from "@/components/marketplace/marketplace-provider";
+import { RestaurantCard } from "@/components/marketplace/restaurant-card";
+import { useSession } from "@/components/session/session-provider";
+import { StatePanel } from "@/components/ui/state-panel";
 import { usePreferences } from "@/components/use-preferences";
+import { soloEstimate } from "@/lib/client/cart";
 import {
   DEMO_CAMPUS,
+  GATE_2_SAMPLE_CHARGES,
   findCampus,
   findHub,
   findRestaurant,
@@ -15,19 +22,60 @@ import {
 } from "@/lib/demo/fixture";
 import { formatRupees } from "@/lib/demo/format";
 import { DIETARY_OPTIONS, type Preferences } from "@/lib/demo/preferences";
+import { quoteStudent } from "@/lib/pricing";
 import { HomeSkeleton } from "./home-skeleton";
 import { MealCard } from "./meal-card";
 import { PoolPreview } from "./pool-preview";
 
 const PAGE = "mx-auto w-full max-w-6xl px-4 pt-8 sm:px-6 lg:px-8 lg:pt-10";
 
+function previewQuotes(participants: number) {
+  try {
+    return {
+      current: quoteStudent({ ...GATE_2_SAMPLE_CHARGES, participants }),
+      projected: quoteStudent({ ...GATE_2_SAMPLE_CHARGES, participants: participants + 1 }),
+    };
+  } catch (error) {
+    if (error instanceof RangeError || error instanceof TypeError) return {};
+    throw error;
+  }
+}
+
+type SetHub = (hubId: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+
 export function HomeView() {
   const { state, setHub } = usePreferences();
+  const { retry } = useSession();
 
   if (state.status === "loading") {
     return (
       <div className={PAGE}>
         <HomeSkeleton />
+      </div>
+    );
+  }
+  if (state.status === "session-error") {
+    return (
+      <div className={PAGE}>
+        <StatePanel
+          tone="error"
+          headingLevel={1}
+          title="Couldn't load your session"
+          body={state.message}
+          action={{ label: "Try again", onClick: retry }}
+        />
+      </div>
+    );
+  }
+  if (state.status === "signed-out") {
+    return (
+      <div className={PAGE}>
+        <StatePanel
+          headingLevel={1}
+          title="Sign in to see food at your campus"
+          body="Your campus, hub and cart are saved to your account."
+          action={{ label: "Sign in", href: "/login" }}
+        />
       </div>
     );
   }
@@ -70,11 +118,11 @@ function SetupPrompt({ invalid }: { invalid: boolean }) {
   );
 }
 
-type ReadyProps = { preferences: Preferences; setHub: (hubId: string) => boolean };
+type ReadyProps = { preferences: Preferences; setHub: SetHub };
 
 function ReadyHome({ preferences, setHub }: ReadyProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [shownHubId, setShownHubId] = useState(preferences.hubId);
 
@@ -95,12 +143,13 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
     (candidate) => candidate.id !== hub.id && getHubContent(candidate.id).pools.length > 0,
   );
 
-  const switchTo = (target: Hub) => {
-    if (!setHub(target.id)) {
-      setSaveFailed(true);
+  const switchTo = async (target: Hub) => {
+    const result = await setHub(target.id);
+    if (!result.ok) {
+      setSaveError(result.message);
       return;
     }
-    setSaveFailed(false);
+    setSaveError(null);
     // The button that had focus disappears with the empty state.
     requestAnimationFrame(() => headingRef.current?.focus());
   };
@@ -127,7 +176,10 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
           {hub.location}. {hub.access}.
         </p>
         <PreferenceSummary preferences={preferences} />
+        <HomeSearch />
       </header>
+
+      <HubRestaurants hubName={hub.name} />
 
       {meals.length > 0 || pools.length > 0 ? (
         <section aria-labelledby="preview-title" className="mt-10 sm:mt-12">
@@ -156,6 +208,8 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
                   restaurant={restaurant}
                   hub={hub}
                   item={meal.item}
+                  budgetPaise={preferences.budgetPaise}
+                  {...previewQuotes(pool.activeParticipants)}
                 />
               ) : null;
             })}
@@ -176,15 +230,15 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
           {alternative ? (
             <button
               type="button"
-              onClick={() => switchTo(alternative)}
+              onClick={() => void switchTo(alternative)}
               className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-foreground px-5 text-base font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75"
             >
               Switch to {alternative.name}
             </button>
           ) : null}
-          {saveFailed ? (
+          {saveError ? (
             <p role="alert" className="mt-3 text-sm text-error">
-              Couldn&apos;t save. Try again.
+              {saveError}
             </p>
           ) : null}
         </section>
@@ -208,5 +262,114 @@ function PreferenceSummary({ preferences }: { preferences: Preferences }) {
         Edit preferences
       </Link>
     </p>
+  );
+}
+
+function HomeSearch() {
+  const router = useRouter();
+  return (
+    <form
+      role="search"
+      className="relative mt-6 max-w-xl md:hidden"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+        router.push(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
+      }}
+    >
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-secondary"
+      />
+      <input
+        type="search"
+        name="q"
+        enterKeyHint="search"
+        aria-label="Search dishes and restaurants"
+        placeholder="Search dishes and restaurants"
+        className="h-12 w-full rounded-xl border border-border-strong bg-background pr-4 pl-11 text-base placeholder:text-secondary focus:border-foreground focus:outline-none"
+      />
+    </form>
+  );
+}
+
+/** Live catalog for this hub. Silent when the hub has no restaurants; the preview below explains. */
+function HubRestaurants({ hubName }: { hubName: string }) {
+  const { catalog, retryCatalog } = useMarketplace();
+
+  if (catalog.status === "loading") {
+    return (
+      <div aria-hidden="true" className="mt-10 grid gap-6 motion-safe:animate-pulse sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="aspect-[16/9] rounded-xl bg-surface" />
+        ))}
+      </div>
+    );
+  }
+  if (catalog.status === "error") {
+    return (
+      <div className="mt-10">
+        <StatePanel
+          tone="error"
+          title={catalog.message}
+          body="The sample preview below still works."
+          action={{ label: "Try again", onClick: retryCatalog }}
+        />
+      </div>
+    );
+  }
+
+  const { restaurants, items } = catalog.catalog;
+  if (restaurants.length === 0) return null;
+
+  const categories = [...new Set(restaurants.flatMap((r) => r.cuisines))].sort((a, b) => a.localeCompare(b));
+  const summaries = restaurants.map((restaurant) => {
+    const available = items.filter((item) => item.restaurantId === restaurant.id && item.available);
+    const prices = available
+      .map((item) => soloEstimate(item)?.totalPaise)
+      .filter((value): value is number => value !== undefined);
+    return {
+      restaurant,
+      availableCount: available.length,
+      fromPaise: prices.length > 0 ? Math.min(...prices) : null,
+    };
+  });
+
+  return (
+    <>
+      <nav aria-label="Categories" className="mt-8">
+        <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          {categories.map((category) => (
+            <li key={category} className="shrink-0">
+              <Link
+                href={`/explore?category=${encodeURIComponent(category)}`}
+                className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[15px] font-medium transition-colors hover:border-foreground active:bg-surface"
+              >
+                {category}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <section aria-labelledby="restaurants-title" className="mt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="restaurants-title" className="flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
+            Restaurants at {hubName}
+            <DemoBadge />
+          </h2>
+          <Link href="/explore" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
+            See all food
+          </Link>
+        </div>
+        <ul className="mt-5 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          {summaries.map((summary) => (
+            <li key={summary.restaurant.id}>
+              <RestaurantCard {...summary} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }

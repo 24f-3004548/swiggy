@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { MarketplaceProvider } from "@/components/marketplace/marketplace-provider";
+import { SessionProvider } from "@/components/session/session-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import "@/styles/globals.css";
 
@@ -24,7 +26,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-IN" className={`${geist.variable} antialiased`}>
       <body className="min-h-dvh font-sans">
-        <AppShell>{children}</AppShell>
+        <SessionProvider>
+          <MarketplaceProvider>
+            <AppShell>{children}</AppShell>
+          </MarketplaceProvider>
+        </SessionProvider>
       </body>
     </html>
   );

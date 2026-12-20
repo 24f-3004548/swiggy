@@ -1,0 +1,55 @@
+import type { MenuItem, Restaurant } from "@/lib/demo/fixture";
+import type { Preferences } from "@/lib/demo/preferences";
+import type { Quote } from "@/lib/pricing";
+
+export type { MenuItem, Restaurant } from "@/lib/demo/fixture";
+export type { Preferences } from "@/lib/demo/preferences";
+export type { Quote } from "@/lib/pricing";
+
+export type CatalogItem = MenuItem & { available: boolean };
+
+export type Catalog = {
+  restaurants: Restaurant[];
+  items: CatalogItem[];
+};
+
+export type CartLine = { itemId: string; quantity: number };
+
+export type Cart = {
+  hubId: string;
+  restaurantId: string | null;
+  lines: CartLine[];
+  version: number;
+  /** Single-student estimate in paise. Null when the cart is empty. */
+  quote: Quote | null;
+};
+
+export type Session = {
+  mode: "demo" | "account";
+  signedIn: boolean;
+  preferences: Preferences | null;
+};
+
+/** Body of PUT /api/cart. Prices are never accepted from the client. */
+export type CartUpdate = {
+  hubId: string;
+  version: number;
+  lines: CartLine[];
+};
+
+export type ApiErrorCode =
+  | "invalid_request"
+  | "unknown_hub"
+  | "unauthenticated"
+  | "invalid_credentials"
+  | "rate_limited"
+  | "forbidden"
+  | "accounts_unavailable"
+  | "stale_version"
+  | "unknown_item"
+  | "item_unavailable"
+  | "hub_not_served"
+  | "mixed_restaurants"
+  | "internal_error";
+
+export type ApiError = { error: { code: ApiErrorCode; message: string } };

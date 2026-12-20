@@ -1,0 +1,38 @@
+import type { ApiError, ApiErrorCode } from "./types";
+
+const STATUS: Record<ApiErrorCode, number> = {
+  invalid_request: 400,
+  unknown_hub: 404,
+  unauthenticated: 401,
+  invalid_credentials: 401,
+  rate_limited: 429,
+  forbidden: 403,
+  accounts_unavailable: 503,
+  stale_version: 409,
+  unknown_item: 422,
+  item_unavailable: 422,
+  hub_not_served: 422,
+  mixed_restaurants: 422,
+  internal_error: 500,
+};
+
+/** Expected failure with safe, user-facing copy. */
+export class MarketplaceError extends Error {
+  readonly code: ApiErrorCode;
+  readonly status: number;
+
+  constructor(code: ApiErrorCode, message: string) {
+    super(message);
+    this.name = "MarketplaceError";
+    this.code = code;
+    this.status = STATUS[code];
+  }
+}
+
+export function errorBody(code: ApiErrorCode, message: string): ApiError {
+  return { error: { code, message } };
+}
+
+export function statusFor(code: ApiErrorCode): number {
+  return STATUS[code];
+}

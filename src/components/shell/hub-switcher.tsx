@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { Check, ChevronDown, MapPin, X } from "lucide-react";
 import { findCampus, findHub } from "@/lib/demo/fixture";
+import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { usePreferences } from "@/components/use-preferences";
 
 /** Header control showing the active pickup hub, with a dialog to change it. */
@@ -13,7 +14,9 @@ export function HubSwitcher() {
   const { state, setHub } = usePreferences();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const { cart } = useMarketplace();
 
   if (state.status === "loading") {
     return <div aria-hidden="true" className="h-10 w-36 rounded-lg bg-surface" />;
@@ -27,20 +30,22 @@ export function HubSwitcher() {
   if (!campus || !hub) return null;
 
   const open = () => {
-    setSaveFailed(false);
+    setSaveError(null);
     dialogRef.current?.showModal();
   };
   const close = () => {
     dialogRef.current?.close();
     triggerRef.current?.focus();
   };
-  const choose = (id: string) => {
-    if (id !== hubId && !setHub(id)) {
-      setSaveFailed(true);
-      return;
-    }
+  const choose = async (id: string) => {
+    if (id === hubId) return close();
+    setSaving(true);
+    const result = await setHub(id);
+    setSaving(false);
+    if (!result.ok) return setSaveError(result.message);
     close();
   };
+  const cartCount = cart.status === "ready" ? cart.itemCount : 0;
 
   return (
     <>
@@ -94,9 +99,10 @@ export function HubSwitcher() {
               <li key={option.id}>
                 <button
                   type="button"
-                  onClick={() => choose(option.id)}
+                  onClick={() => void choose(option.id)}
+                  disabled={saving}
                   aria-current={current ? "true" : undefined}
-                  className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-elevated active:bg-surface"
+                  className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-elevated active:bg-surface disabled:cursor-wait disabled:opacity-60"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-semibold">{option.name}</span>
@@ -115,9 +121,15 @@ export function HubSwitcher() {
           })}
         </ul>
 
-        {saveFailed ? (
+        {cartCount > 0 ? (
+          <p className="px-5 pb-2 text-sm text-secondary">
+            Each hub keeps its own cart. Your {cartCount} {cartCount === 1 ? "item" : "items"} at {hub.name}{" "}
+            will be here when you switch back.
+          </p>
+        ) : null}
+        {saveError ? (
           <p role="alert" className="px-5 pb-2 text-sm text-error">
-            Couldn&apos;t save. Try again.
+            {saveError}
           </p>
         ) : null}
 
