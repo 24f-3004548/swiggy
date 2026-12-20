@@ -35,18 +35,33 @@ Seeded local test accounts (public sign-up is disabled):
 | --- | --- |
 | student.a@quad.test | quad-local-test |
 | student.b@quad.test | quad-local-test |
+| student.c@quad.test | quad-local-test |
 
 Then run the app and the two-account API check:
 
 ```sh
 pnpm dev
 node supabase/scripts/api-smoke.mjs http://localhost:3000
+node supabase/scripts/pools-smoke.mjs http://localhost:3000   # needs psql for the deadline check
 ```
 
 ## Files
 
 - `migrations/` — schema, grants, RLS and `replace_cart`.
+- Round 3 adds pools, private memberships, request deduplication and aggregate
+  Pulse. Writes go through `create_pool`, `join_pool`, `leave_pool` and
+  `replace_cart`; internal helpers live in the unexposed `quad_private` schema.
+  Apply new migrations without a reset: `supabase migration up --local`.
 - `seed.sql` — generated from `src/lib/marketplace/demo-catalog.ts`. Regenerate
   with `pnpm test:run tests/unit/marketplace/seed.test.ts -u`.
 - `seeds/local-test-users.sql` — local-only test accounts.
 - `tests/database/` — pgTAP tests.
+
+## Realtime
+
+`public.pools` is in the `supabase_realtime` publication. Its rows hold only
+aggregate counts, so a change notification reveals no student or cart.
+`src/lib/pools/realtime.ts` subscribes per hub and only triggers a refetch
+through the authorized API. The reduced local stack (`supabase start -x
+realtime,...`) has no Realtime service, so the subscription path is unverified;
+polling remains the baseline and the hook reports `live: false`.

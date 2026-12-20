@@ -8,6 +8,7 @@ select plan(37);
 
 -- The API smoke test also uses these students. Isolate their initial state
 -- within this transaction so the final rollback restores their saved data.
+delete from public.pools p using public.pool_members m where m.pool_id = p.id and m.user_id in (:a, :b);
 delete from public.carts where user_id in (:a, :b);
 delete from public.user_preferences where user_id in (:a, :b);
 

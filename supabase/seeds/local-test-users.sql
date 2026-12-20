@@ -1,10 +1,11 @@
--- LOCAL DEVELOPMENT ONLY. Two simulated student accounts for isolation testing.
+-- LOCAL DEVELOPMENT ONLY. Three simulated student accounts for isolation testing.
 -- This file runs only through `supabase db reset` on the local stack. Never
 -- run it against a hosted project. The shared password is a public test value,
 -- not a credential: these accounts exist only in a throwaway local database.
 --
 --   student.a@quad.test / quad-local-test
 --   student.b@quad.test / quad-local-test
+--   student.c@quad.test / quad-local-test   (third seat for pool race tests)
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -19,7 +20,8 @@ select
   '', '', '', '', '', '', '', ''
 from (values
   ('a0000000-0000-4000-8000-00000000000a'::uuid, 'student.a@quad.test'),
-  ('b0000000-0000-4000-8000-00000000000b'::uuid, 'student.b@quad.test')
+  ('b0000000-0000-4000-8000-00000000000b'::uuid, 'student.b@quad.test'),
+  ('c0000000-0000-4000-8000-00000000000c'::uuid, 'student.c@quad.test')
 ) as u (id, email)
 on conflict (id) do nothing;
 
@@ -31,5 +33,5 @@ select
   jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
   now(), now(), now()
 from auth.users u
-where u.email in ('student.a@quad.test', 'student.b@quad.test')
+where u.email in ('student.a@quad.test', 'student.b@quad.test', 'student.c@quad.test')
 on conflict (provider_id, provider) do nothing;

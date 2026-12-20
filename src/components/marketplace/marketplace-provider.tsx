@@ -11,6 +11,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { usePools } from "@/components/pools/pools-provider";
+import { useScopedState } from "@/components/use-scoped-state";
 import { usePreferences } from "@/components/use-preferences";
 import { ApiError, api } from "@/lib/client/api";
 import {
@@ -87,31 +89,6 @@ export function useMarketplace() {
 }
 
 // ---------------------------------------------------------------------------
-
-/**
- * State that belongs to one scope (mode and hub). Reads from another scope
- * return `initial`, and writes are tagged with the scope current when the
- * setter was created, so late responses for a previous hub are ignored.
- * This resets per hub without remounting the app below the provider.
- */
-function useScopedState<T>(scope: string, initial: T) {
-  const [stored, setStored] = useState<{ scope: string; value: T }>({ scope, value: initial });
-  const value = stored.scope === scope ? stored.value : initial;
-  const set = useCallback(
-    (next: T | ((current: T) => T)) =>
-      setStored((prev) => {
-        const current = prev.scope === scope ? prev.value : initial;
-        return {
-          scope,
-          value: typeof next === "function" ? (next as (current: T) => T)(current) : next,
-        };
-      }),
-    // `initial` is a module constant at every call site.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scope],
-  );
-  return [value, set] as const;
-}
 
 const CATALOG_LOADING: CatalogState = { status: "loading" };
 
@@ -278,6 +255,7 @@ function HubMarketplace({
   const remote = useAccountCart(hubId, account);
   const [notice, setNotice] = useScopedState<CartNotice>(scope, null);
   const [pendingReplace, setPendingReplace] = useScopedState<PendingReplace | null>(scope, null);
+  const { membership } = usePools();
   const savingRef = useRef(false);
 
   const itemsById = catalog.status === "ready" ? catalog.itemsById : null;
@@ -333,7 +311,7 @@ function HubMarketplace({
         remote.setCart(updated);
         setNotice(null);
       } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
+        if (error instanceof ApiError && error.status === 409 && error.code === "stale_version") {
           try {
             remote.setCart(await api.getCart(hubId));
             setNotice({
@@ -351,7 +329,7 @@ function HubMarketplace({
             text:
               error instanceof ApiError && error.status === 401
                 ? "Your session ended. Sign in again to update your cart."
-                : error instanceof ApiError && error.status === 422
+                : error instanceof ApiError && (error.status === 422 || error.status === 409)
                   ? error.message
                   : "Couldn't save your cart. Try again.",
           });
@@ -367,6 +345,15 @@ function HubMarketplace({
   const setQuantity = useCallback(
     (item: CatalogItem, quantity: number) => {
       if (cart.status !== "ready") return;
+      // A pool is for one restaurant; never swap the cart out from under it.
+      if (quantity > 0 && membership && membership.hubId === hubId && membership.restaurantId !== item.restaurantId) {
+        const poolRestaurant = restaurantsById?.get(membership.restaurantId)?.name ?? "another restaurant";
+        setNotice({
+          tone: "error",
+          text: `You're in a ${poolRestaurant} pool. Leave it before ordering from another restaurant.`,
+        });
+        return;
+      }
       const otherRestaurant =
         cart.restaurantId !== null && cart.restaurantId !== item.restaurantId && cart.lines.length > 0;
       if (otherRestaurant && quantity > 0) {
@@ -377,7 +364,7 @@ function HubMarketplace({
       if (quantity > 0 && !item.available) return;
       void commit(item.restaurantId, withQuantity(cart.lines, item.id, quantity));
     },
-    [cart, commit, restaurantsById, setPendingReplace],
+    [cart, commit, restaurantsById, setPendingReplace, membership, hubId, setNotice],
   );
 
   const removeLine = useCallback(

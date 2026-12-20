@@ -6,6 +6,7 @@ import { DemoBadge } from "@/components/demo-badge";
 import { CartNotice } from "@/components/marketplace/cart-notice";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { RequireHub } from "@/components/marketplace/require-hub";
+import { CartPoolOffer } from "@/components/pools/pool-opportunities";
 import { usePreferences } from "@/components/use-preferences";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -195,10 +196,8 @@ export function CartForHub({ hub }: { hub: Hub }) {
           ) : null}
         </section>
 
-        <section
-          aria-labelledby="estimate-title"
-          className="rounded-2xl border border-border p-5 sm:p-6 lg:sticky lg:top-[calc(var(--nav-height)+1.5rem)]"
-        >
+        <div className="space-y-4 lg:sticky lg:top-[calc(var(--nav-height)+1.5rem)]">
+        <section aria-labelledby="estimate-title" className="rounded-2xl border border-border p-5 sm:p-6">
           <h2 id="estimate-title" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
             Price estimate
             <DemoBadge />
@@ -217,6 +216,8 @@ export function CartForHub({ hub }: { hub: Hub }) {
             Checkout isn&apos;t available in this demo yet.
           </p>
         </section>
+        <CartPoolOffer />
+        </div>
       </div>
     </div>
   );

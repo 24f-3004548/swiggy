@@ -50,6 +50,13 @@ export type ApiErrorCode =
   | "item_unavailable"
   | "hub_not_served"
   | "mixed_restaurants"
+  | "unknown_pool"
+  | "unknown_restaurant"
+  | "pool_full"
+  | "pool_closed"
+  | "membership_conflict"
+  | "cart_conflict"
+  | "request_conflict"
   | "internal_error";
 
 export type ApiError = { error: { code: ApiErrorCode; message: string } };

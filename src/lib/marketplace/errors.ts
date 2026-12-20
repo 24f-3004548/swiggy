@@ -13,6 +13,13 @@ const STATUS: Record<ApiErrorCode, number> = {
   item_unavailable: 422,
   hub_not_served: 422,
   mixed_restaurants: 422,
+  unknown_pool: 404,
+  unknown_restaurant: 404,
+  pool_full: 409,
+  pool_closed: 409,
+  membership_conflict: 409,
+  cart_conflict: 409,
+  request_conflict: 409,
   internal_error: 500,
 };
 

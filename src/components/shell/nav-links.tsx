@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { CircleUserRound, House, MapPin, Search, ShoppingBag, type LucideIcon } from "lucide-react";
+import { Activity, CircleUserRound, House, MapPin, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 
 type Destination = {
@@ -15,12 +15,14 @@ type Destination = {
   desktopOnly?: boolean;
 };
 
-// Only destinations that work today. Add routes here as they ship.
+// Only destinations that work today. Pulse is reached from Home and Pools on mobile.
 const DESTINATIONS: readonly Destination[] = [
   { href: "/", label: "Home", shortLabel: "Home", icon: House },
   { href: "/explore", label: "Explore", shortLabel: "Explore", icon: Search },
+  { href: "/pools", label: "Pools", shortLabel: "Pools", icon: UsersRound },
   { href: "/cart", label: "Cart", shortLabel: "Cart", icon: ShoppingBag },
   { href: "/login", label: "Account", shortLabel: "Account", icon: CircleUserRound },
+  { href: "/pulse", label: "Campus Pulse", shortLabel: "Pulse", icon: Activity, desktopOnly: true },
   { href: "/onboarding", label: "Campus and hub", shortLabel: "Campus", icon: MapPin, desktopOnly: true },
 ];
 

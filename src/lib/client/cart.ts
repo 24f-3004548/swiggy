@@ -12,7 +12,10 @@ export const MAX_LINE_QUANTITY = 10;
 
 type Priced = Pick<CatalogItem, "pricePaise" | "packagingPaise" | "taxPaise">;
 
-function quoteCharges(entries: { item: Priced; quantity: number }[]): Quote | null {
+export type PricedEntry = { item: Priced; quantity: number };
+
+/** Sums per-line charges and quotes them for `participants` students. */
+export function quoteEntries(entries: PricedEntry[], participants: number = SOLO_PARTICIPANTS): Quote | null {
   if (entries.length === 0) return null;
   let subtotalPaise = 0;
   let packagingPaise = 0;
@@ -24,7 +27,7 @@ function quoteCharges(entries: { item: Priced; quantity: number }[]): Quote | nu
   }
   try {
     return quoteStudent({
-      participants: SOLO_PARTICIPANTS,
+      participants,
       subtotalPaise,
       packagingPaise,
       taxPaise,
@@ -39,17 +42,19 @@ function quoteCharges(entries: { item: Priced; quantity: number }[]): Quote | nu
 
 /** Complete solo estimate for one unit, used by the budget filter. */
 export function soloEstimate(item: Priced): Quote | null {
-  return quoteCharges([{ item, quantity: 1 }]);
+  return quoteEntries([{ item, quantity: 1 }]);
 }
 
 /** Demo quote: only lines whose items are in the catalog and available count. */
 export function quoteDemoLines(lines: CartLine[], itemsById: Map<string, CatalogItem>): Quote | null {
-  return quoteCharges(
-    lines.flatMap((line) => {
-      const item = itemsById.get(line.itemId);
-      return item && item.available ? [{ item, quantity: line.quantity }] : [];
-    }),
-  );
+  return quoteEntries(orderableEntries(lines, itemsById));
+}
+
+export function orderableEntries(lines: CartLine[], itemsById: Map<string, CatalogItem>): PricedEntry[] {
+  return lines.flatMap((line) => {
+    const item = itemsById.get(line.itemId);
+    return item && item.available ? [{ item, quantity: line.quantity }] : [];
+  });
 }
 
 export function withQuantity(lines: CartLine[], itemId: string, quantity: number): CartLine[] {

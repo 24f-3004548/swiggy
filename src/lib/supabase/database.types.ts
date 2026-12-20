@@ -130,6 +130,98 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"pool_members": {
+                  Row: {
+                    "holds_hub": boolean,"hub_id": string,"joined_at": string,"left_at": string | null,"pool_id": string,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "holds_hub"?: boolean,"hub_id": string,"joined_at"?: string,"left_at"?: string | null,"pool_id": string,"status": string,"user_id": string
+                  }
+                  Update: {
+                    "holds_hub"?: boolean,"hub_id"?: string,"joined_at"?: string,"left_at"?: string | null,"pool_id"?: string,"status"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pool_members_hub_id_fkey"
+      columns: ["hub_id"]
+isOneToOne: false
+      referencedRelation: "campus_hubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pool_members_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "pools"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pool_requests": {
+                  Row: {
+                    "action": string,"created_at": string,"pool_id": string,"request_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"created_at"?: string,"pool_id": string,"request_id": string,"user_id": string
+                  }
+                  Update: {
+                    "action"?: string,"created_at"?: string,"pool_id"?: string,"request_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pool_requests_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "pools"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pools": {
+                  Row: {
+                    "capacity": number,"closes_at": string,"created_at": string,"hub_id": string,"id": string,"participants": number,"restaurant_id": string,"status": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "capacity": number,"closes_at": string,"created_at"?: string,"hub_id": string,"id"?: string,"participants"?: number,"restaurant_id": string,"status"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "capacity"?: number,"closes_at"?: string,"created_at"?: string,"hub_id"?: string,"id"?: string,"participants"?: number,"restaurant_id"?: string,"status"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pools_restaurant_id_hub_id_fkey"
+      columns: ["restaurant_id","hub_id"]
+isOneToOne: false
+      referencedRelation: "restaurant_hubs"
+      referencedColumns: ["restaurant_id","hub_id"]
+    }
+                  ]
+                },"pulse_events": {
+                  Row: {
+                    "hub_id": string,"id": string,"occurred_at": string,"participants": number,"restaurant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "hub_id": string,"id"?: string,"occurred_at"?: string,"participants": number,"restaurant_id": string
+                  }
+                  Update: {
+                    "hub_id"?: string,"id"?: string,"occurred_at"?: string,"participants"?: number,"restaurant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pulse_events_hub_id_fkey"
+      columns: ["hub_id"]
+isOneToOne: false
+      referencedRelation: "campus_hubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pulse_events_restaurant_id_fkey"
+      columns: ["restaurant_id"]
+isOneToOne: false
+      referencedRelation: "restaurants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"restaurant_hubs": {
                   Row: {
                     "campus_id": string,"hub_id": string,"restaurant_id": string
@@ -202,7 +294,22 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "replace_cart":
+            "create_pool":
+{ Args: { "p_capacity": number,"p_duration_minutes": number,"p_hub_id": string,"p_request_id": string,"p_restaurant_id": string }; Returns: Json
+                           },
+"get_pool":
+{ Args: { "p_pool_id": string }; Returns: Json
+                           },
+"join_pool":
+{ Args: { "p_pool_id": string,"p_request_id": string,"p_version": number }; Returns: Json
+                           },
+"leave_pool":
+{ Args: { "p_pool_id": string,"p_request_id": string,"p_version": number }; Returns: Json
+                           },
+"list_pools":
+{ Args: { "p_hub_id": string }; Returns: Json
+                           },
+"replace_cart":
 { Args: { "p_expected_version": number,"p_hub_id": string,"p_lines": Json }; Returns: Json
                            }
           }

@@ -191,6 +191,10 @@ const RPC_ERRORS: Record<string, MarketplaceError> = {
   QA422: new MarketplaceError("item_unavailable", "One of these items is unavailable right now."),
   QA423: new MarketplaceError("hub_not_served", "That restaurant does not deliver to this hub."),
   QA424: new MarketplaceError("mixed_restaurants", "A cart can hold items from one restaurant."),
+  QA425: new MarketplaceError(
+    "cart_conflict",
+    "You are in a pool with another restaurant. Leave the pool to change restaurants.",
+  ),
 };
 
 /**

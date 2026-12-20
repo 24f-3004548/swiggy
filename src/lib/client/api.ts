@@ -3,6 +3,7 @@
  * object itself; failures carry `{ error: { code, message } }` with safe copy.
  */
 import type { Preferences } from "@/lib/demo/preferences";
+import type { PoolChange, PoolCreate, PoolList, PoolResult, PulseFeed } from "./pool-types";
 import type { Cart, CartLine, Catalog, Session } from "./types";
 
 const TIMEOUT_MS = 10_000;
@@ -78,4 +79,12 @@ export const api = {
   getCart: (hubId: string) => request<Cart>(`/api/cart?hubId=${encodeURIComponent(hubId)}`),
   putCart: (hubId: string, version: number, lines: CartLine[]) =>
     request<Cart>("/api/cart", { method: "PUT", json: { hubId, version, lines } }),
+  listPools: (hubId: string) => request<PoolList>(`/api/pools?hubId=${encodeURIComponent(hubId)}`),
+  getPool: (id: string) => request<PoolResult>(`/api/pools/${encodeURIComponent(id)}`),
+  createPool: (body: PoolCreate) => request<PoolResult>("/api/pools", { method: "POST", json: body }),
+  joinPool: (id: string, change: PoolChange) =>
+    request<PoolResult>(`/api/pools/${encodeURIComponent(id)}/join`, { method: "POST", json: change }),
+  leavePool: (id: string, change: PoolChange) =>
+    request<PoolResult>(`/api/pools/${encodeURIComponent(id)}/leave`, { method: "POST", json: change }),
+  getPulse: (hubId: string) => request<PulseFeed>(`/api/pulse?hubId=${encodeURIComponent(hubId)}`),
 };

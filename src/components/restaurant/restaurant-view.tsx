@@ -8,6 +8,7 @@ import { CartNotice } from "@/components/marketplace/cart-notice";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { MenuRow } from "@/components/marketplace/menu-row";
 import { RequireHub } from "@/components/marketplace/require-hub";
+import { RestaurantPools } from "@/components/pools/pool-opportunities";
 import { FoodVisual } from "@/components/ui/food-visual";
 import { StatePanel } from "@/components/ui/state-panel";
 import type { Hub } from "@/lib/demo/fixture";
@@ -105,6 +106,8 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
           </p>
         </header>
       </div>
+
+      <RestaurantPools restaurantId={restaurant.id} restaurantName={restaurant.name} />
 
       <div className="mt-6 space-y-3 empty:hidden">
         <CartNotice />

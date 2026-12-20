@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Search, TriangleAlert } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
+import { HomePools } from "@/components/pools/pool-opportunities";
 import { RestaurantCard } from "@/components/marketplace/restaurant-card";
 import { useSession } from "@/components/session/session-provider";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -179,7 +180,7 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
         <HomeSearch />
       </header>
 
-      <HubRestaurants hubName={hub.name} />
+      <HubRestaurants hubName={hub.name} pools={<HomePools hubName={hub.name} />} />
 
       {meals.length > 0 || pools.length > 0 ? (
         <section aria-labelledby="preview-title" className="mt-10 sm:mt-12">
@@ -294,7 +295,7 @@ function HomeSearch() {
 }
 
 /** Live catalog for this hub. Silent when the hub has no restaurants; the preview below explains. */
-function HubRestaurants({ hubName }: { hubName: string }) {
+function HubRestaurants({ hubName, pools }: { hubName: string; pools: React.ReactNode }) {
   const { catalog, retryCatalog } = useMarketplace();
 
   if (catalog.status === "loading") {
@@ -320,7 +321,7 @@ function HubRestaurants({ hubName }: { hubName: string }) {
   }
 
   const { restaurants, items } = catalog.catalog;
-  if (restaurants.length === 0) return null;
+  if (restaurants.length === 0) return pools;
 
   const categories = [...new Set(restaurants.flatMap((r) => r.cuisines))].sort((a, b) => a.localeCompare(b));
   const summaries = restaurants.map((restaurant) => {
@@ -351,6 +352,8 @@ function HubRestaurants({ hubName }: { hubName: string }) {
           ))}
         </ul>
       </nav>
+
+      {pools}
 
       <section aria-labelledby="restaurants-title" className="mt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
