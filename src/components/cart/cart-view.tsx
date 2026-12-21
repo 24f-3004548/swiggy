@@ -9,6 +9,7 @@ import { RequireHub } from "@/components/marketplace/require-hub";
 import { CartPoolOffer } from "@/components/pools/pool-opportunities";
 import { usePreferences } from "@/components/use-preferences";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
+import { FoodVisual } from "@/components/ui/food-visual";
 import { StatePanel } from "@/components/ui/state-panel";
 import { formatRupees } from "@/lib/demo/format";
 import type { Hub } from "@/lib/demo/fixture";
@@ -155,6 +156,7 @@ export function CartForHub({ hub }: { hub: Hub }) {
                   key={line.itemId}
                   className="flex items-center gap-4 border-b border-border py-4 last:border-b-0"
                 >
+                  <FoodVisual hints={[name]} size="sm" className="size-14 shrink-0 rounded-lg" />
                   <div className="min-w-0 flex-1">
                     <p className={`truncate font-medium ${orderable ? "" : "text-secondary"}`}>{name}</p>
                     <p className="mt-0.5 text-sm text-secondary tabular-nums">

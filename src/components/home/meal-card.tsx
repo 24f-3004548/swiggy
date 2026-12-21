@@ -1,7 +1,8 @@
-import { Flame, UtensilsCrossed } from "lucide-react";
+import { Flame } from "lucide-react";
 import type { FeaturedMeal } from "@/lib/demo/fixture";
 import { formatRupees } from "@/lib/demo/format";
 import { DIETARY_OPTIONS, satisfiesDietary, type DietaryPreference } from "@/lib/demo/preferences";
+import { FoodVisual } from "@/components/ui/food-visual";
 
 const DIETARY_LABEL: Record<FeaturedMeal["item"]["dietary"], string> = {
   vegetarian: "Veg",
@@ -20,10 +21,10 @@ export function MealCard({ meal: { item, restaurant }, dietaryPreference }: Prop
 
   return (
     <article aria-labelledby={`meal-${item.id}`} className="flex flex-col">
-      {/* Stable-ratio slot for licensed food photography; neutral until assets exist. */}
-      <div className="flex aspect-[16/10] items-center justify-center rounded-2xl bg-surface sm:aspect-[2/1]">
-        <UtensilsCrossed aria-hidden="true" className="size-10 text-muted" strokeWidth={1.25} />
-      </div>
+      <FoodVisual
+        hints={[restaurant.name, ...restaurant.cuisines, item.name]}
+        className="aspect-[16/10] rounded-2xl sm:aspect-[2/1]"
+      />
 
       <div className="mt-4 flex items-start justify-between gap-4">
         <div className="min-w-0">

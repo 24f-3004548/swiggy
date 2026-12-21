@@ -2,6 +2,7 @@
 
 import { Flame } from "lucide-react";
 import { DietaryMark } from "@/components/ui/dietary-mark";
+import { FoodVisual } from "@/components/ui/food-visual";
 import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import type { CatalogItem } from "@/lib/client/types";
 import { formatRupees } from "@/lib/demo/format";
@@ -27,6 +28,7 @@ export function MenuRow({ item, context, estimatePaise }: Props) {
       id={`item-${item.id}`}
       className={`flex gap-4 border-b border-border py-5 last:border-b-0 ${item.available ? "" : "text-secondary"}`}
     >
+      <FoodVisual hints={[item.name]} size="sm" className="size-16 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         {context ? <p className="text-sm text-secondary">{context}</p> : null}
         <h3 className={`text-[17px] font-semibold tracking-tight ${item.available ? "text-foreground" : ""}`}>

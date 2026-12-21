@@ -72,6 +72,62 @@ test.describe("demo, integrated", () => {
     await expect(main(page).getByRole("article", { name: "Green Tiffin" })).toHaveCount(0);
   });
 
+  test("project-owned food images load on home, explore, menus and cart", async ({ page }) => {
+    await seedHub(page);
+    for (const path of ["/", "/restaurant/midnight-biryani"]) {
+      await page.goto(path);
+      const image = main(page).locator("img:visible").first();
+      await expect(image).toBeVisible();
+      await expect
+        .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+    }
+
+    await page.goto("/explore");
+    const restaurants = main(page).locator('section[aria-labelledby="restaurants-title"] article');
+    await expect(restaurants).toHaveCount(8);
+    for (let index = 0; index < (await restaurants.count()); index += 1) {
+      const card = restaurants.nth(index);
+      await card.scrollIntoViewIfNeeded();
+      const image = card.locator("img:visible");
+      await expect(image).toBeVisible();
+      await expect
+        .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+    }
+
+    const dishes = main(page).locator('li[id^="item-"]');
+    await expect(dishes).toHaveCount(30);
+    for (let index = 0; index < (await dishes.count()); index += 1) {
+      const row = dishes.nth(index);
+      await row.scrollIntoViewIfNeeded();
+      const image = row.locator("img:visible");
+      await expect(image).toBeVisible();
+      await expect
+        .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+    }
+
+    await main(page).getByRole("button", { name: "Add Spicy Paneer Rice Bowl" }).click();
+    await openCart(page);
+    const cartImage = main(page).locator("img:visible").first();
+    await expect(cartImage).toBeVisible();
+    await expect
+      .poll(() => cartImage.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    await page.goto("/food-guide");
+    const composer = main(page).getByRole("textbox", { name: "Tell Food Guide what you're craving" });
+    await composer.fill("Find something filling");
+    await composer.press("Enter");
+    const guideCard = main(page).getByRole("article").first();
+    const guideImage = guideCard.locator("img:visible");
+    await expect(guideImage).toBeVisible();
+    await expect
+      .poll(() => guideImage.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  });
+
   test("explore filters by search, dietary, budget and availability", async ({ page }) => {
     await seedHub(page);
     await page.goto("/explore");
