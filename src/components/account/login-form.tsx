@@ -70,6 +70,9 @@ function SignedIn() {
         >
           {pending ? "Signing out…" : "Sign out"}
         </button>
+        <Link href="/orders" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
+          Your orders
+        </Link>
         <Link href="/onboarding" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
           Campus and preferences
         </Link>
@@ -101,6 +104,14 @@ function DemoOnly({ next }: { next: string }) {
       >
         Continue in demo mode
       </Link>
+      <p className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
+        <Link href="/orders" className="font-medium underline underline-offset-4 hover:text-secondary">
+          Your demo orders
+        </Link>
+        <Link href="/onboarding" className="font-medium underline underline-offset-4 hover:text-secondary">
+          Campus and preferences
+        </Link>
+      </p>
     </section>
   );
 }

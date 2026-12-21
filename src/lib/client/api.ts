@@ -3,6 +3,7 @@
  * object itself; failures carry `{ error: { code, message } }` with safe copy.
  */
 import type { Preferences } from "@/lib/demo/preferences";
+import type { CheckoutResult, OrderList, OrderResult, PickupAssistance } from "./order-types";
 import type { PoolChange, PoolCreate, PoolList, PoolResult, PulseFeed } from "./pool-types";
 import type { Cart, CartLine, Catalog, Session } from "./types";
 
@@ -87,4 +88,25 @@ export const api = {
   leavePool: (id: string, change: PoolChange) =>
     request<PoolResult>(`/api/pools/${encodeURIComponent(id)}/leave`, { method: "POST", json: change }),
   getPulse: (hubId: string) => request<PulseFeed>(`/api/pulse?hubId=${encodeURIComponent(hubId)}`),
+  getCheckout: (poolId: string) => request<CheckoutResult>(`${checkoutPath(poolId)}`),
+  setEqualSplit: (poolId: string, body: { equal: boolean; version: number; requestId: string }) =>
+    request<CheckoutResult>(`${checkoutPath(poolId)}/split`, { method: "PUT", json: body }),
+  setSharedPortions: (poolId: string, body: { itemId: string; portions: number; version: number; requestId: string }) =>
+    request<CheckoutResult>(`${checkoutPath(poolId)}/shared`, { method: "PUT", json: body }),
+  confirmCheckout: (poolId: string, body: { quoteVersion: number; requestId: string }) =>
+    request<CheckoutResult>(`${checkoutPath(poolId)}/confirm`, { method: "POST", json: body }),
+  payCheckout: (poolId: string, body: { quoteVersion: number; requestId: string }) =>
+    request<CheckoutResult>(`${checkoutPath(poolId)}/pay`, { method: "POST", json: body }),
+  withdrawCheckout: (poolId: string, body: { version: number; requestId: string }) =>
+    request<CheckoutResult>(`${checkoutPath(poolId)}/withdraw`, { method: "POST", json: body }),
+  listOrders: () => request<OrderList>("/api/orders"),
+  getOrder: (id: string) => request<OrderResult>(`/api/orders/${encodeURIComponent(id)}`),
+  setPickup: (id: string, body: { assistance: PickupAssistance; alternateHubId: string | null; requestId: string }) =>
+    request<OrderResult>(`/api/orders/${encodeURIComponent(id)}/pickup`, { method: "PUT", json: body }),
+  collectOrder: (id: string, body: { code: string; requestId: string }) =>
+    request<OrderResult>(`/api/orders/${encodeURIComponent(id)}/collect`, { method: "POST", json: body }),
 };
+
+function checkoutPath(poolId: string) {
+  return `/api/pools/${encodeURIComponent(poolId)}/checkout`;
+}

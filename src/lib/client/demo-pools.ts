@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { getDemoCatalog } from "@/lib/marketplace/demo-catalog";
+import { CHECKOUT_WINDOW_MINUTES } from "@/lib/checkout/types";
 import { canJoin, settleStatus, withFees, type PoolState } from "@/lib/pools/rules";
 import { ApiError } from "./api";
 import { demoCartKey, parseDemoCart } from "./cart";
@@ -122,7 +123,27 @@ function toPool(s: DemoStore, r: DemoPoolRecord, now: number): Pool {
     otherActivePoolId: otherOpenMembership(s, r.hubId, r.id, now)?.id ?? null,
     cartRestaurantId: cartRestaurant(r.hubId),
   };
-  return withFees(state, canJoin(state, viewer, new Date(now)));
+  const pool = withFees(state, canJoin(state, viewer, new Date(now)));
+  return { ...pool, checkoutStatus: state.status === "LOCKED" && r.joined ? demoCheckoutStatus(r.id, r.closesAt, now) : null };
+}
+
+/**
+ * Checkout status from the demo checkout store, read directly to avoid an
+ * import cycle with demo-orders. A locked pool's checkout opens on lock.
+ */
+function demoCheckoutStatus(poolId: string, lockedAt: number, now: number): Pool["checkoutStatus"] {
+  const windowMs = CHECKOUT_WINDOW_MINUTES * 60_000;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem("quad:demo-orders") ?? "null") as {
+      checkouts?: Record<string, { status: NonNullable<Pool["checkoutStatus"]> }>;
+    } | null;
+    const status = raw?.checkouts?.[poolId]?.status;
+    if (status === "CONFIRMED" || status === "CANCELLED") return status;
+    if (status && now < lockedAt + windowMs) return status;
+  } catch {
+    // Treat unreadable storage as a fresh checkout.
+  }
+  return now >= lockedAt + windowMs ? "CANCELLED" : "AWAITING_CONFIRMATION";
 }
 
 /** The viewer's other OPEN pool at this hub. Locked pools no longer block joining. */

@@ -1,5 +1,6 @@
 import { DEMO_CAMPUSES } from "@/lib/demo/fixture";
 import { DEMO_ITEMS, DEMO_RESTAURANTS } from "./demo-catalog";
+import { DEMO_OFFERS } from "@/lib/checkout/autosplit";
 
 export function text(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
@@ -66,6 +67,12 @@ export function buildCatalogSeedSql(): string {
       text(hubId),
     ]),
   );
+  const offers = Object.entries(DEMO_OFFERS).map(([restaurantId, offer]) => [
+    text(restaurantId),
+    text(offer.label),
+    integer(offer.minSubtotalPaise),
+    integer(offer.discountPaise),
+  ]);
   const items = DEMO_ITEMS.map((item, index) => [
     text(item.id),
     text(item.restaurantId),
@@ -115,5 +122,11 @@ on conflict (id) do update set
   price_paise = excluded.price_paise, packaging_paise = excluded.packaging_paise,
   tax_paise = excluded.tax_paise, available = excluded.available,
   sort_order = excluded.sort_order;
+
+insert into public.restaurant_offers (restaurant_id, label, min_subtotal_paise, discount_paise) values
+${rows(offers)}
+on conflict (restaurant_id) do update set
+  label = excluded.label, min_subtotal_paise = excluded.min_subtotal_paise,
+  discount_paise = excluded.discount_paise;
 `;
 }

@@ -110,6 +110,208 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"checkout_lines": {
+                  Row: {
+                    "id": string,"item_id": string,"name": string,"owner_id": string,"pool_id": string,"quantity": number,"shared": boolean,"unit_packaging_paise": number,"unit_price_paise": number,"unit_tax_paise": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"item_id": string,"name": string,"owner_id": string,"pool_id": string,"quantity": number,"shared"?: boolean,"unit_packaging_paise": number,"unit_price_paise": number,"unit_tax_paise": number
+                  }
+                  Update: {
+                    "id"?: string,"item_id"?: string,"name"?: string,"owner_id"?: string,"pool_id"?: string,"quantity"?: number,"shared"?: boolean,"unit_packaging_paise"?: number,"unit_price_paise"?: number,"unit_tax_paise"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "menu_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkout_lines_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "checkout_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkout_lines_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "checkouts"
+      referencedColumns: ["pool_id"]
+    }
+                  ]
+                },"checkout_participants": {
+                  Row: {
+                    "cart_version_at_lock": number | null,"confirmed_quote_version": number | null,"equal_vote": boolean,"id": string,"paid_quote_version": number | null,"pool_id": string,"previous_quote_version": number | null,"previous_total_paise": number | null,"state": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cart_version_at_lock"?: number | null,"confirmed_quote_version"?: number | null,"equal_vote"?: boolean,"id"?: string,"paid_quote_version"?: number | null,"pool_id": string,"previous_quote_version"?: number | null,"previous_total_paise"?: number | null,"state"?: string,"user_id": string
+                  }
+                  Update: {
+                    "cart_version_at_lock"?: number | null,"confirmed_quote_version"?: number | null,"equal_vote"?: boolean,"id"?: string,"paid_quote_version"?: number | null,"pool_id"?: string,"previous_quote_version"?: number | null,"previous_total_paise"?: number | null,"state"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_participants_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "checkouts"
+      referencedColumns: ["pool_id"]
+    }
+                  ]
+                },"checkout_payments": {
+                  Row: {
+                    "amount_paise": number,"created_at": string,"id": string,"participant_id": string,"pool_id": string,"quote_version": number,"reference": string,"status": string,"voided_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"created_at"?: string,"id"?: string,"participant_id": string,"pool_id": string,"quote_version": number,"reference": string,"status": string,"voided_at"?: string | null
+                  }
+                  Update: {
+                    "amount_paise"?: number,"created_at"?: string,"id"?: string,"participant_id"?: string,"pool_id"?: string,"quote_version"?: number,"reference"?: string,"status"?: string,"voided_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_payments_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "checkout_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkout_payments_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "checkouts"
+      referencedColumns: ["pool_id"]
+    }
+                  ]
+                },"checkout_portions": {
+                  Row: {
+                    "line_id": string,"participant_id": string,"portions": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "line_id": string,"participant_id": string,"portions": number
+                  }
+                  Update: {
+                    "line_id"?: string,"participant_id"?: string,"portions"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_portions_line_id_fkey"
+      columns: ["line_id"]
+isOneToOne: false
+      referencedRelation: "checkout_lines"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkout_portions_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "checkout_participants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checkout_quotes": {
+                  Row: {
+                    "created_at": string,"delivery_paise": number,"discount_label": string | null,"discount_paise": number,"items_paise": number,"packaging_paise": number,"pool_id": string,"quote_version": number,"shared_paise": number,"split_mode": string,"tax_paise": number,"total_paise": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"delivery_paise": number,"discount_label"?: string | null,"discount_paise": number,"items_paise": number,"packaging_paise": number,"pool_id": string,"quote_version": number,"shared_paise": number,"split_mode": string,"tax_paise": number,"total_paise": number
+                  }
+                  Update: {
+                    "created_at"?: string,"delivery_paise"?: number,"discount_label"?: string | null,"discount_paise"?: number,"items_paise"?: number,"packaging_paise"?: number,"pool_id"?: string,"quote_version"?: number,"shared_paise"?: number,"split_mode"?: string,"tax_paise"?: number,"total_paise"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_quotes_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "checkouts"
+      referencedColumns: ["pool_id"]
+    }
+                  ]
+                },"checkout_requests": {
+                  Row: {
+                    "action": string,"created_at": string,"pool_id": string,"request_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"created_at"?: string,"pool_id": string,"request_id": string,"user_id": string
+                  }
+                  Update: {
+                    "action"?: string,"created_at"?: string,"pool_id"?: string,"request_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_requests_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: false
+      referencedRelation: "checkouts"
+      referencedColumns: ["pool_id"]
+    }
+                  ]
+                },"checkout_shares": {
+                  Row: {
+                    "delivery_paise": number,"discount_paise": number,"items_paise": number,"lines": NonNullable<Json>,"packaging_paise": number,"participant_id": string,"pool_id": string,"quote_version": number,"rounding_paise": number,"shared_paise": number,"tax_paise": number,"total_paise": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "delivery_paise": number,"discount_paise": number,"items_paise": number,"lines": NonNullable<Json>,"packaging_paise": number,"participant_id": string,"pool_id": string,"quote_version": number,"rounding_paise": number,"shared_paise": number,"tax_paise": number,"total_paise": number
+                  }
+                  Update: {
+                    "delivery_paise"?: number,"discount_paise"?: number,"items_paise"?: number,"lines"?: NonNullable<Json>,"packaging_paise"?: number,"participant_id"?: string,"pool_id"?: string,"quote_version"?: number,"rounding_paise"?: number,"shared_paise"?: number,"tax_paise"?: number,"total_paise"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_shares_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "checkout_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkout_shares_pool_id_quote_version_fkey"
+      columns: ["pool_id","quote_version"]
+isOneToOne: false
+      referencedRelation: "checkout_quotes"
+      referencedColumns: ["pool_id","quote_version"]
+    }
+                  ]
+                },"checkouts": {
+                  Row: {
+                    "change_reason": string | null,"confirm_deadline": string,"created_at": string,"hub_id": string,"pool_id": string,"quote_version": number,"restaurant_id": string,"status": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "change_reason"?: string | null,"confirm_deadline": string,"created_at"?: string,"hub_id": string,"pool_id": string,"quote_version"?: number,"restaurant_id": string,"status"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "change_reason"?: string | null,"confirm_deadline"?: string,"created_at"?: string,"hub_id"?: string,"pool_id"?: string,"quote_version"?: number,"restaurant_id"?: string,"status"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkouts_hub_id_fkey"
+      columns: ["hub_id"]
+isOneToOne: false
+      referencedRelation: "campus_hubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkouts_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: true
+      referencedRelation: "pools"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkouts_restaurant_id_fkey"
+      columns: ["restaurant_id"]
+isOneToOne: false
+      referencedRelation: "restaurants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"menu_items": {
                   Row: {
                     "available": boolean,"created_at": string,"description": string,"dietary": string,"id": string,"name": string,"packaging_paise": number,"price_paise": number,"restaurant_id": string,"sort_order": number,"spicy": boolean,"tax_paise": number
@@ -128,6 +330,58 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "restaurants"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"order_bags": {
+                  Row: {
+                    "alternate_hub_id": string | null,"assistance": string,"bag_tag": string,"collected_at": string | null,"failed_attempts": number,"order_id": string,"participant_id": string,"payment_reference": string,"pickup_code": string,"total_paise": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alternate_hub_id"?: string | null,"assistance"?: string,"bag_tag": string,"collected_at"?: string | null,"failed_attempts"?: number,"order_id": string,"participant_id": string,"payment_reference": string,"pickup_code": string,"total_paise": number,"user_id": string
+                  }
+                  Update: {
+                    "alternate_hub_id"?: string | null,"assistance"?: string,"bag_tag"?: string,"collected_at"?: string | null,"failed_attempts"?: number,"order_id"?: string,"participant_id"?: string,"payment_reference"?: string,"pickup_code"?: string,"total_paise"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_bags_alternate_hub_id_fkey"
+      columns: ["alternate_hub_id"]
+isOneToOne: false
+      referencedRelation: "campus_hubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_bags_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_bags_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: true
+      referencedRelation: "checkout_participants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"orders": {
+                  Row: {
+                    "arrive_at": string,"completed_at": string | null,"created_at": string,"dispatch_at": string,"id": string,"pool_id": string,"preparing_at": string,"quote_version": number,"split_mode": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arrive_at": string,"completed_at"?: string | null,"created_at"?: string,"dispatch_at": string,"id"?: string,"pool_id": string,"preparing_at": string,"quote_version": number,"split_mode": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "arrive_at"?: string,"completed_at"?: string | null,"created_at"?: string,"dispatch_at"?: string,"id"?: string,"pool_id"?: string,"preparing_at"?: string,"quote_version"?: number,"split_mode"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "orders_pool_id_fkey"
+      columns: ["pool_id"]
+isOneToOne: true
+      referencedRelation: "checkouts"
+      referencedColumns: ["pool_id"]
     }
                   ]
                 },"pool_members": {
@@ -248,6 +502,26 @@ isOneToOne: false
       referencedColumns: ["campus_id","id"]
     }
                   ]
+                },"restaurant_offers": {
+                  Row: {
+                    "discount_paise": number,"label": string,"min_subtotal_paise": number,"restaurant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "discount_paise": number,"label": string,"min_subtotal_paise": number,"restaurant_id": string
+                  }
+                  Update: {
+                    "discount_paise"?: number,"label"?: string,"min_subtotal_paise"?: number,"restaurant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "restaurant_offers_restaurant_id_fkey"
+      columns: ["restaurant_id"]
+isOneToOne: true
+      referencedRelation: "restaurants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"restaurants": {
                   Row: {
                     "campus_id": string,"created_at": string,"cuisines": (string)[],"id": string,"name": string,"simulated": boolean,"sort_order": number
@@ -294,8 +568,29 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_pool":
+            "checkout_confirm":
+{ Args: { "p_pool_id": string,"p_quote_version": number,"p_request_id": string }; Returns: Json
+                           },
+"checkout_pay":
+{ Args: { "p_pool_id": string,"p_quote_version": number,"p_request_id": string }; Returns: Json
+                           },
+"checkout_share":
+{ Args: { "p_item_id": string,"p_pool_id": string,"p_portions": number,"p_request_id": string,"p_version": number }; Returns: Json
+                           },
+"checkout_vote":
+{ Args: { "p_equal": boolean,"p_pool_id": string,"p_request_id": string,"p_version": number }; Returns: Json
+                           },
+"checkout_withdraw":
+{ Args: { "p_pool_id": string,"p_request_id": string,"p_version": number }; Returns: Json
+                           },
+"create_pool":
 { Args: { "p_capacity": number,"p_duration_minutes": number,"p_hub_id": string,"p_request_id": string,"p_restaurant_id": string }; Returns: Json
+                           },
+"get_checkout":
+{ Args: { "p_pool_id": string }; Returns: Json
+                           },
+"get_order":
+{ Args: { "p_order_id": string }; Returns: Json
                            },
 "get_pool":
 { Args: { "p_pool_id": string }; Returns: Json
@@ -306,8 +601,17 @@ isOneToOne: false
 "leave_pool":
 { Args: { "p_pool_id": string,"p_request_id": string,"p_version": number }; Returns: Json
                            },
+"list_orders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "list_pools":
 { Args: { "p_hub_id": string }; Returns: Json
+                           },
+"order_collect":
+{ Args: { "p_code": string,"p_order_id": string,"p_request_id": string }; Returns: Json
+                           },
+"order_pickup":
+{ Args: { "p_alternate_hub_id": string,"p_assistance": string,"p_order_id": string,"p_request_id": string }; Returns: Json
                            },
 "replace_cart":
 { Args: { "p_expected_version": number,"p_hub_id": string,"p_lines": Json }; Returns: Json

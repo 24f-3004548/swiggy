@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Search, TriangleAlert } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
+import { HomeOrderBanner } from "@/components/orders/home-order-banner";
 import { HomePools } from "@/components/pools/pool-opportunities";
 import { RestaurantCard } from "@/components/marketplace/restaurant-card";
 import { useSession } from "@/components/session/session-provider";
@@ -178,6 +179,7 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
         </p>
         <PreferenceSummary preferences={preferences} />
         <HomeSearch />
+        <HomeOrderBanner />
       </header>
 
       <HubRestaurants hubName={hub.name} pools={<HomePools hubName={hub.name} />} />

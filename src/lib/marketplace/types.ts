@@ -57,6 +57,15 @@ export type ApiErrorCode =
   | "membership_conflict"
   | "cart_conflict"
   | "request_conflict"
+  | "unknown_checkout"
+  | "unknown_order"
+  | "checkout_closed"
+  | "not_confirmed"
+  | "quote_changed"
+  | "invalid_split"
+  | "invalid_pickup_code"
+  | "pickup_locked"
+  | "pickup_not_ready"
   | "internal_error";
 
 export type ApiError = { error: { code: ApiErrorCode; message: string } };

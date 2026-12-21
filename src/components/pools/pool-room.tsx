@@ -327,8 +327,8 @@ function RoomAction({ pool, open, full, otherHub, otherMembership, restaurantNam
       pool.status === "LOCKED" ? (
         <>
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Joining closed with {pool.participants} students. Membership is locked. Ordering for pools isn&apos;t
-          available in this demo yet.
+          Joining closed with {pool.participants} students. Membership is locked.
+          {pool.joined ? " Review your share and confirm it in checkout." : ""}
         </>
       ) : pool.status === "CANCELLED" ? (
         "Everyone left, so this pool was cancelled. Your cart is kept."
@@ -359,7 +359,7 @@ function RoomAction({ pool, open, full, otherHub, otherMembership, restaurantNam
 
   return (
     <div>
-      {open || (pool.joined && pool.status === "LOCKED") ? (
+      {open ? (
         // One button whose label changes, so keyboard focus stays put after join or leave.
         <button
           type="button"
@@ -379,6 +379,14 @@ function RoomAction({ pool, open, full, otherHub, otherMembership, restaurantNam
         <p id={reasonId} className="mt-3 flex gap-2 text-[15px] text-secondary">
           {reason}
         </p>
+      ) : null}
+      {pool.status === "LOCKED" && pool.joined ? (
+        <Link
+          href={`/checkout?pool=${encodeURIComponent(pool.id)}`}
+          className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-foreground px-6 text-base font-semibold text-background transition-colors hover:bg-foreground/85 sm:w-auto"
+        >
+          Review and confirm your share
+        </Link>
       ) : null}
       {!open && pool.status !== "LOCKED" ? (
         <Link

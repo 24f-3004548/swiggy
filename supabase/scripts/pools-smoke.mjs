@@ -11,7 +11,7 @@ const DB_URL = process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:5
 const PASSWORD = "quad-local-test";
 const HUB = "gate-2";
 const POOL_KEYS = [
-  "capacity", "closesAt", "deliveryFeePaise", "hubId", "id", "joined", "participants",
+  "capacity", "checkoutStatus", "closesAt", "deliveryFeePaise", "hubId", "id", "joined", "participants",
   "projectedFeePaise", "restaurantId", "status", "version",
 ];
 let failures = 0;

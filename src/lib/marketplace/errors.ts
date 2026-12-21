@@ -20,6 +20,15 @@ const STATUS: Record<ApiErrorCode, number> = {
   membership_conflict: 409,
   cart_conflict: 409,
   request_conflict: 409,
+  unknown_checkout: 404,
+  unknown_order: 404,
+  checkout_closed: 409,
+  not_confirmed: 409,
+  quote_changed: 409,
+  invalid_split: 422,
+  invalid_pickup_code: 422,
+  pickup_locked: 409,
+  pickup_not_ready: 409,
   internal_error: 500,
 };
 

@@ -53,6 +53,10 @@ const rowSchema = z.object({
   joined: z.boolean(),
   version: z.number().int(),
   canJoin: z.boolean(),
+  checkoutStatus: z
+    .enum(["AWAITING_CONFIRMATION", "AWAITING_PAYMENT", "CONFIRMED", "CANCELLED"])
+    .nullable()
+    .optional(),
 });
 
 function toPool(raw: unknown) {

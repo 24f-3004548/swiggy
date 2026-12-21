@@ -125,7 +125,7 @@ test.describe("demo, integrated", () => {
       /Delivery, solo\s*₹40$/,
       /Estimated total\s*₹320$/,
     ]);
-    await expect(estimate).toContainText("Checkout isn't available");
+    await expect(estimate).toContainText("Checkout happens through a pool");
     await expect(main(page).getByRole("button", { name: /checkout|place order|pay/i })).toHaveCount(0);
 
     await main(page).getByRole("button", { name: "Decrease Spicy Paneer Rice Bowl" }).click();

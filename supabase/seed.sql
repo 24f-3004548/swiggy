@@ -51,3 +51,10 @@ on conflict (id) do update set
   price_paise = excluded.price_paise, packaging_paise = excluded.packaging_paise,
   tax_paise = excluded.tax_paise, available = excluded.available,
   sort_order = excluded.sort_order;
+
+insert into public.restaurant_offers (restaurant_id, label, min_subtotal_paise, discount_paise) values
+  ('midnight-biryani', 'Simulated offer: ₹50 off pool orders from ₹400', 40000, 5000),
+  ('campus-dosa-co', 'Simulated offer: ₹30 off pool orders from ₹250', 25000, 3000)
+on conflict (restaurant_id) do update set
+  label = excluded.label, min_subtotal_paise = excluded.min_subtotal_paise,
+  discount_paise = excluded.discount_paise;

@@ -170,10 +170,15 @@ export function PoolsProvider({ children }: { children: ReactNode }) {
     () => (list.status === "ready" ? (list.pools.find((p) => p.joined && p.status === "OPEN") ?? null) : null),
     [list],
   );
-  const lockedMembership = useMemo(
-    () => (list.status === "ready" ? (list.pools.find((p) => p.joined && p.status === "LOCKED") ?? null) : null),
-    [list],
-  );
+  // Prefer a locked pool whose checkout still needs the viewer, then the most recent.
+  const lockedMembership = useMemo(() => {
+    if (list.status !== "ready") return null;
+    const locked = list.pools
+      .filter((p) => p.joined && p.status === "LOCKED")
+      .sort((a, b) => b.closesAt.localeCompare(a.closesAt));
+    const awaiting = (p: Pool) => p.checkoutStatus === "AWAITING_CONFIRMATION" || p.checkoutStatus === "AWAITING_PAYMENT";
+    return locked.find(awaiting) ?? locked[0] ?? null;
+  }, [list]);
 
   const value = useMemo<PoolsValue>(
     () => ({ adapter, hubId, list, refresh, membership, lockedMembership, serverNow, noteServerTime, upsert }),

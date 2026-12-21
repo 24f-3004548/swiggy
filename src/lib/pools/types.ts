@@ -1,3 +1,5 @@
+import type { CheckoutStatus } from "@/lib/checkout/types";
+
 /**
  * Round 3 shared pool contract. All timestamps are UTC ISO strings. Money is
  * integer paise. Summaries carry only aggregate counts and the viewer's own
@@ -19,6 +21,8 @@ export type Pool = {
   version: number;
   /** Current per-student delivery estimate. Null when nobody is in the pool or it has ended. */
   deliveryFeePaise: number | null;
+  /** Checkout progress once the pool locks. Absent or null before lock. */
+  checkoutStatus?: CheckoutStatus | null;
   /** Per-student estimate if the viewer joins. Null unless the viewer can join now. */
   projectedFeePaise: number | null;
 };

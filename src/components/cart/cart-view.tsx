@@ -213,7 +213,7 @@ export function CartForHub({ hub }: { hub: Hub }) {
           </div>
           <p className="mt-2 text-sm leading-relaxed text-secondary">
             Solo delivery is shown. Prices, availability and fees are rechecked before any order.
-            Checkout isn&apos;t available in this demo yet.
+            Checkout happens through a pool: when it locks, you confirm your share there.
           </p>
         </section>
         <CartPoolOffer />

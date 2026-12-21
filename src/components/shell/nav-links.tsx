@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Activity, CircleUserRound, House, MapPin, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, CircleUserRound, Receipt, House, MapPin, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 
 type Destination = {
@@ -22,6 +22,7 @@ const DESTINATIONS: readonly Destination[] = [
   { href: "/pools", label: "Pools", shortLabel: "Pools", icon: UsersRound },
   { href: "/cart", label: "Cart", shortLabel: "Cart", icon: ShoppingBag },
   { href: "/login", label: "Account", shortLabel: "Account", icon: CircleUserRound },
+  { href: "/orders", label: "Orders", shortLabel: "Orders", icon: Receipt, desktopOnly: true },
   { href: "/pulse", label: "Campus Pulse", shortLabel: "Pulse", icon: Activity, desktopOnly: true },
   { href: "/onboarding", label: "Campus and hub", shortLabel: "Campus", icon: MapPin, desktopOnly: true },
 ];

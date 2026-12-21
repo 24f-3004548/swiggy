@@ -1,0 +1,233 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useScopedState } from "@/components/use-scoped-state";
+import { usePreferences } from "@/components/use-preferences";
+import { ApiError } from "@/lib/client/api";
+import { DEMO_ORDERS_EVENT } from "@/lib/client/demo-orders";
+import type { Checkout, Order, OrderSummary, PickupAssistance } from "@/lib/client/order-types";
+import { accountOrdersAdapter, demoOrdersAdapter, type OrdersAdapter } from "@/lib/client/orders";
+import { newRequestId } from "@/lib/client/pools";
+
+const POLL_MS = 5_000;
+const MAX_BACKOFF_MS = 30_000;
+
+export function useOrdersAdapter(): OrdersAdapter | null {
+  const { state, mode } = usePreferences();
+  if (state.status !== "ready") return null;
+  return mode === "account" ? accountOrdersAdapter : mode === "demo" ? demoOrdersAdapter : null;
+}
+
+type Loaded<T> = {
+  data: T | null;
+  loadError: { message: string; code: string } | null;
+  reconnecting: boolean;
+  updatedAt: number | null;
+};
+const EMPTY: Loaded<never> = { data: null, loadError: null, reconnecting: false, updatedAt: null };
+
+/** Polls while visible and `live`, backs off on failure, refreshes on focus and reconnect. */
+function useLive<T>(scope: string, fetcher: (() => Promise<T>) | null, live: (data: T | null) => boolean) {
+  const [state, setState] = useScopedState<Loaded<T>>(scope, EMPTY);
+  const failures = useRef(0);
+  const inFlight = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const load = useCallback(async () => {
+    if (!fetcher || inFlight.current) return;
+    inFlight.current = true;
+    try {
+      const data = await fetcher();
+      failures.current = 0;
+      setState({ data, loadError: null, reconnecting: false, updatedAt: Date.now() });
+    } catch (error) {
+      failures.current += 1;
+      setState((current) =>
+        current.data
+          ? { ...current, reconnecting: true }
+          : {
+              ...EMPTY,
+              loadError: {
+                message: error instanceof ApiError ? error.message : "Couldn't load this page.",
+                code: error instanceof ApiError ? error.code : "unknown",
+              },
+            },
+      );
+    } finally {
+      inFlight.current = false;
+    }
+  }, [fetcher, setState]);
+
+  const polling = live(state.data);
+  useEffect(() => {
+    if (!fetcher) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        if (cancelled) return;
+        if (document.visibilityState === "visible") await load();
+        if (!cancelled) schedule();
+      }, Math.min(POLL_MS * 2 ** failures.current, MAX_BACKOFF_MS));
+    };
+    const now = () => {
+      if (document.visibilityState !== "visible") return;
+      void load().then(() => !cancelled && polling && schedule());
+    };
+    now();
+    document.addEventListener("visibilitychange", now);
+    window.addEventListener("online", now);
+    window.addEventListener(DEMO_ORDERS_EVENT, now);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", now);
+      window.removeEventListener("online", now);
+      window.removeEventListener(DEMO_ORDERS_EVENT, now);
+    };
+  }, [fetcher, load, polling, attempt]);
+
+  const retry = useCallback(() => {
+    failures.current = 0;
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { ...state, setData: (data: T) => setState({ data, loadError: null, reconnecting: false, updatedAt: Date.now() }), load, retry };
+}
+
+export type Notice = { tone: "info" | "error"; text: string } | null;
+
+/**
+ * Runs one mutation at a time. Request IDs are reused when the same action is
+ * retried after a lost response, so the server can deduplicate it.
+ */
+function useMutation() {
+  const pendingRef = useRef<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const retryRef = useRef<{ key: string; id: string } | null>(null);
+
+  const run = useCallback(async <T,>(key: string, action: (requestId: string) => Promise<T>) => {
+    if (pendingRef.current) return { ok: false as const, error: null };
+    pendingRef.current = key;
+    setPending(key);
+    const requestId = retryRef.current?.key === key ? retryRef.current.id : newRequestId();
+    retryRef.current = { key, id: requestId };
+    try {
+      const value = await action(requestId);
+      retryRef.current = null;
+      return { ok: true as const, value };
+    } catch (error) {
+      // Keep the ID only when we can't know whether the server applied it.
+      if (!(error instanceof ApiError && error.status === 0)) retryRef.current = null;
+      return { ok: false as const, error };
+    } finally {
+      pendingRef.current = null;
+      setPending(null);
+    }
+  }, []);
+
+  return { pending, run };
+}
+
+function failureNotice(error: unknown, lost: string): Notice {
+  if (error instanceof ApiError && error.status === 0) return { tone: "error", text: lost };
+  if (error instanceof ApiError && error.status === 409) return { tone: "info", text: error.message };
+  if (error instanceof ApiError && error.status === 503) {
+    return { tone: "error", text: "Checkout isn't available right now. Nothing was charged." };
+  }
+  return { tone: "error", text: error instanceof ApiError ? error.message : "Something went wrong. Try again." };
+}
+
+const checkoutLive = (c: Checkout | null) => c === null || (c.status !== "CONFIRMED" && c.status !== "CANCELLED");
+
+export function useCheckout(poolId: string) {
+  const adapter = useOrdersAdapter();
+  const fetcher = useCallback(
+    async () => (adapter ? (await adapter.getCheckout(poolId)).checkout : Promise.reject(new Error("no adapter"))),
+    [adapter, poolId],
+  );
+  const live = useLive<Checkout>(adapter ? `${adapter.kind}:${poolId}` : "", adapter ? fetcher : null, checkoutLive);
+  const { pending, run } = useMutation();
+  const [notice, setNotice] = useState<Notice>(null);
+
+  const act = async (key: string, call: (requestId: string, c: Checkout) => Promise<{ checkout: Checkout }>, lost: string) => {
+    const c = live.data;
+    if (!adapter || !c) return false;
+    setNotice(null);
+    const result = await run(key, (requestId) => call(requestId, c));
+    if (result.ok) {
+      live.setData(result.value.checkout);
+      return true;
+    }
+    if (result.error) {
+      setNotice(failureNotice(result.error, lost));
+      if (result.error instanceof ApiError && result.error.status === 409) await live.load();
+    }
+    return false;
+  };
+
+  return {
+    ...live,
+    adapter,
+    pending,
+    notice,
+    dismissNotice: () => setNotice(null),
+    setEqual: (equal: boolean) =>
+      act("split", (requestId, c) => adapter!.setEqual(poolId, { equal, version: c.version, requestId }), "Couldn't reach Quad. Your split choice may not have saved. Try again."),
+    setPortions: (itemId: string, portions: number) =>
+      act(`shared:${itemId}`, (requestId, c) => adapter!.setPortions(poolId, { itemId, portions, version: c.version, requestId }), "Couldn't reach Quad. Your portions may not have saved. Try again."),
+    confirm: () =>
+      act("confirm", (requestId, c) => adapter!.confirm(poolId, { quoteVersion: c.quoteVersion, requestId }), "Couldn't reach Quad, so we can't confirm your share was recorded. Try again; it won't be counted twice."),
+    pay: () =>
+      act("pay", (requestId, c) => adapter!.pay(poolId, { quoteVersion: c.quoteVersion, requestId }), "Couldn't reach Quad, so we can't confirm the payment. Try again; you won't be charged twice."),
+    withdraw: () =>
+      act("withdraw", (requestId, c) => adapter!.withdraw(poolId, { version: c.version, requestId }), "Couldn't reach Quad. Try again."),
+  };
+}
+
+const orderLive = (o: Order | null) => o === null || o.status !== "COMPLETED";
+
+export function useOrder(id: string) {
+  const adapter = useOrdersAdapter();
+  const fetcher = useCallback(
+    async () => (adapter ? (await adapter.getOrder(id)).order : Promise.reject(new Error("no adapter"))),
+    [adapter, id],
+  );
+  const live = useLive<Order>(adapter ? `${adapter.kind}:${id}` : "", adapter ? fetcher : null, orderLive);
+  const { pending, run } = useMutation();
+  const [notice, setNotice] = useState<Notice>(null);
+
+  const apply = async (key: string, call: (requestId: string) => Promise<{ order: Order }>) => {
+    if (!adapter) return false;
+    setNotice(null);
+    const result = await run(key, call);
+    if (result.ok) {
+      live.setData(result.value.order);
+      return true;
+    }
+    if (result.error) setNotice(failureNotice(result.error, "Couldn't reach Quad. Your change may not have saved. Try again."));
+    return false;
+  };
+
+  return {
+    ...live,
+    adapter,
+    pending,
+    notice,
+    setPickup: (assistance: PickupAssistance, alternateHubId: string | null) =>
+      apply("pickup", (requestId) => adapter!.setPickup(id, { assistance, alternateHubId, requestId })),
+    collect: (code: string) => apply("collect", (requestId) => adapter!.collect(id, { code, requestId })),
+  };
+}
+
+const listLive = () => true;
+
+export function useOrderList() {
+  const adapter = useOrdersAdapter();
+  const fetcher = useCallback(
+    async () => (adapter ? (await adapter.listOrders()).orders : Promise.reject(new Error("no adapter"))),
+    [adapter],
+  );
+  return { ...useLive<OrderSummary[]>(adapter ? adapter.kind : "", adapter ? fetcher : null, listLive), adapter };
+}

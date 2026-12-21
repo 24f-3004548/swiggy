@@ -43,6 +43,8 @@ Then run the app and the two-account API check:
 pnpm dev
 node supabase/scripts/api-smoke.mjs http://localhost:3000
 node supabase/scripts/pools-smoke.mjs http://localhost:3000   # needs psql for the deadline check
+node supabase/scripts/checkout-smoke.mjs http://localhost:3000   # Round 4 checkout, payment, order and pickup
+node supabase/scripts/autosplit-crosscheck.mjs 500                 # TypeScript vs database AutoSplit
 ```
 
 ## Files
@@ -52,6 +54,10 @@ node supabase/scripts/pools-smoke.mjs http://localhost:3000   # needs psql for t
   Pulse. Writes go through `create_pool`, `join_pool`, `leave_pool` and
   `replace_cart`; internal helpers live in the unexposed `quad_private` schema.
   Apply new migrations without a reset: `supabase migration up --local`.
+- Round 4 adds checkouts that open when a pool locks, AutoSplit quotes stored
+  per version, simulated payments, orders and private pickup codes. All amounts
+  are computed in `quad_private.compute_quote`; students reference versions only.
+  The Data API loads `pg_safeupdate`, so every UPDATE and DELETE needs a WHERE.
 - `seed.sql` — generated from `src/lib/marketplace/demo-catalog.ts`. Regenerate
   with `pnpm test:run tests/unit/marketplace/seed.test.ts -u`.
 - `seeds/local-test-users.sql` — local-only test accounts.
