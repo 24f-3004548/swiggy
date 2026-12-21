@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { AccountStatus } from "./account-status";
 import { HeaderSearch } from "./header-search";
 import { HubSwitcher } from "./hub-switcher";
-import { BottomNav, SidebarNav } from "./nav-links";
+import { BottomNav, HeaderCart, SidebarNav } from "./nav-links";
 import { Wordmark } from "./wordmark";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -42,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Suspense fallback={null}>
                 <HeaderSearch />
               </Suspense>
+              <HeaderCart />
             </div>
           </header>
 

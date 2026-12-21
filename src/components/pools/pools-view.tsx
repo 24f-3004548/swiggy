@@ -206,7 +206,13 @@ function PoolsForHub({ hub, preferences }: { hub: Hub; preferences: Preferences 
         <Link href="/pulse" className="font-medium underline underline-offset-4 hover:text-secondary">
           Campus Pulse
         </Link>
-        <span className="text-secondary"> shows recent pooling across campus.</span>
+        <span className="text-secondary"> shows recent pooling across campus. </span>
+        <Link
+          href={`/food-guide?q=${encodeURIComponent("Find me a pool with zero delivery")}`}
+          className="font-medium underline underline-offset-4 hover:text-secondary"
+        >
+          Ask Food Guide for a pool
+        </Link>
       </p>
     </div>
   );

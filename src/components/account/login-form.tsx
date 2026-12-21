@@ -36,7 +36,8 @@ export function LoginView() {
 }
 
 function SignedIn() {
-  const { signOut } = useSession();
+  const { signOut, state } = useSession();
+  const role = state.status === "ready" ? (state.session.role ?? null) : null;
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +74,9 @@ function SignedIn() {
         <Link href="/orders" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
           Your orders
         </Link>
+        <Link href="/admin" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
+          {role === "admin" ? "Campus dashboard" : "Competition demo dashboard"}
+        </Link>
         <Link href="/onboarding" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
           Campus and preferences
         </Link>
@@ -107,6 +111,9 @@ function DemoOnly({ next }: { next: string }) {
       <p className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
         <Link href="/orders" className="font-medium underline underline-offset-4 hover:text-secondary">
           Your demo orders
+        </Link>
+        <Link href="/admin" className="font-medium underline underline-offset-4 hover:text-secondary">
+          Competition demo dashboard
         </Link>
         <Link href="/onboarding" className="font-medium underline underline-offset-4 hover:text-secondary">
           Campus and preferences

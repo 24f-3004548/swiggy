@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
@@ -131,7 +132,12 @@ function ExploreForHub({ hub, preferences }: { hub: Hub; preferences: Preference
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Explore</h1>
         <DemoBadge />
-        <p className="w-full text-[15px] text-secondary">Food for pickup at {hub.name}</p>
+        <p className="w-full text-[15px] text-secondary">
+          Food for pickup at {hub.name}. Not sure what you want?{" "}
+          <Link href="/food-guide" className="font-medium text-foreground underline underline-offset-4">
+            Ask Food Guide
+          </Link>
+        </p>
       </header>
 
       <form role="search" onSubmit={(e) => e.preventDefault()} className="mt-5">
@@ -378,8 +384,12 @@ function Results({
         <div className="mt-8">
           <StatePanel
             title="No meals match these filters."
-            body={`Nothing at ${hub.name} fits this combination right now.`}
+            body={`Nothing at ${hub.name} fits this combination right now. Food Guide can suggest something close.`}
             action={{ label: "Clear filters", onClick: clearAll }}
+            secondary={{
+              label: "Ask Food Guide",
+              href: filters.q.trim() ? `/food-guide?q=${encodeURIComponent(filters.q.trim())}` : "/food-guide",
+            }}
           />
         </div>
       ) : (

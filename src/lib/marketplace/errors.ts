@@ -29,6 +29,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   invalid_pickup_code: 422,
   pickup_locked: 409,
   pickup_not_ready: 409,
+  unknown_query: 404,
   internal_error: 500,
 };
 

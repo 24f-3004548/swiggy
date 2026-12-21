@@ -36,6 +36,7 @@ Seeded local test accounts (public sign-up is disabled):
 | student.a@quad.test | quad-local-test |
 | student.b@quad.test | quad-local-test |
 | student.c@quad.test | quad-local-test |
+| admin@quad.test | quad-local-test (app_metadata.role = admin, for observed analytics) |
 
 Then run the app and the two-account API check:
 
@@ -45,6 +46,7 @@ node supabase/scripts/api-smoke.mjs http://localhost:3000
 node supabase/scripts/pools-smoke.mjs http://localhost:3000   # needs psql for the deadline check
 node supabase/scripts/checkout-smoke.mjs http://localhost:3000   # Round 4 checkout, payment, order and pickup
 node supabase/scripts/autosplit-crosscheck.mjs 500                 # TypeScript vs database AutoSplit
+node supabase/scripts/food-guide-smoke.mjs http://localhost:3000    # Round 5 Food Guide, events and analytics
 ```
 
 ## Files
@@ -58,6 +60,9 @@ node supabase/scripts/autosplit-crosscheck.mjs 500                 # TypeScript 
   per version, simulated payments, orders and private pickup codes. All amounts
   are computed in `quad_private.compute_quote`; students reference versions only.
   The Data API loads `pg_safeupdate`, so every UPDATE and DELETE needs a WHERE.
+- Round 5 adds catalog attributes (category, filling, high_protein), Food Guide
+  search and action records (structured intent only, no query text) and
+  `campus_analytics`, which requires `app_metadata.role = 'admin'`.
 - `seed.sql` — generated from `src/lib/marketplace/demo-catalog.ts`. Regenerate
   with `pnpm test:run tests/unit/marketplace/seed.test.ts -u`.
 - `seeds/local-test-users.sql` — local-only test accounts.

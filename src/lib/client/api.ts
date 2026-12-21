@@ -3,6 +3,15 @@
  * object itself; failures carry `{ error: { code, message } }` with safe copy.
  */
 import type { Preferences } from "@/lib/demo/preferences";
+import type {
+  AnalyticsDataset,
+  AnalyticsRange,
+  AnalyticsResponse,
+  GuideEvent,
+  GuideRequest,
+  GuideResponse,
+  SuggestionsResponse,
+} from "./guide-types";
 import type { CheckoutResult, OrderList, OrderResult, PickupAssistance } from "./order-types";
 import type { PoolChange, PoolCreate, PoolList, PoolResult, PulseFeed } from "./pool-types";
 import type { Cart, CartLine, Catalog, Session } from "./types";
@@ -30,7 +39,10 @@ const FALLBACK_MESSAGE = "Something went wrong. Try again.";
 async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  const { json, ...rest } = init ?? {};
+  const { json, signal: callerSignal, ...rest } = init ?? {};
+  // A caller can cancel an obsolete request; that is not a connection failure.
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener("abort", onCallerAbort);
   let response: Response;
   try {
     response = await fetch(path, {
@@ -42,10 +54,14 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
       body: json === undefined ? rest.body : JSON.stringify(json),
     });
   } catch {
+    if (callerSignal?.aborted) throw new ApiError(0, "aborted", "Cancelled.");
     throw new ApiError(0, "network", "Couldn't reach Quad. Check your connection and try again.");
   } finally {
     clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", onCallerAbort);
   }
+
+  if (response.status === 204) return null as T;
 
   let body: unknown = null;
   try {
@@ -103,6 +119,13 @@ export const api = {
   getOrder: (id: string) => request<OrderResult>(`/api/orders/${encodeURIComponent(id)}`),
   setPickup: (id: string, body: { assistance: PickupAssistance; alternateHubId: string | null; requestId: string }) =>
     request<OrderResult>(`/api/orders/${encodeURIComponent(id)}/pickup`, { method: "PUT", json: body }),
+  askFoodGuide: (body: GuideRequest, signal?: AbortSignal) =>
+    request<GuideResponse>("/api/food-guide", { method: "POST", json: body, signal }),
+  getGuideSuggestions: (hubId: string) =>
+    request<SuggestionsResponse>(`/api/food-guide/suggestions?hubId=${encodeURIComponent(hubId)}`),
+  sendGuideEvent: (body: GuideEvent) => request<null>("/api/food-guide/events", { method: "POST", json: body }),
+  getAnalytics: (range: AnalyticsRange, dataset: AnalyticsDataset) =>
+    request<AnalyticsResponse>(`/api/admin/analytics?range=${range}&dataset=${dataset}`),
   collectOrder: (id: string, body: { code: string; requestId: string }) =>
     request<OrderResult>(`/api/orders/${encodeURIComponent(id)}/collect`, { method: "POST", json: body }),
 };

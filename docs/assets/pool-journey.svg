@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title">
+  <title id="title">Two private carts, one restaurant pool, two private pickup codes</title>
+  <style>
+    text {font-family:Arial,Helvetica,sans-serif;text-anchor:middle}
+    .flow {stroke:#ff963f;stroke-dasharray:5 13;stroke-linecap:round}
+    @media (prefers-reduced-motion:no-preference) {
+      .flow {animation:move 1.8s linear infinite}
+    }
+    @keyframes move {to {stroke-dashoffset:-36}}
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ff963f"/></marker>
+    <g id="links">
+      <path d="M236 78H265Q284 78 284 97V130Q284 150 305 150H332"/>
+      <path d="M236 222H265Q284 222 284 203V170Q284 150 305 150H332"/>
+      <path d="M560 150H625"/>
+      <path d="M853 150H867Q898 150 898 120V98Q898 78 918 78H945"/>
+      <path d="M853 150H867Q898 150 898 180V202Q898 222 918 222H945"/>
+    </g>
+  </defs>
+  <rect width="1200" height="300" rx="24" fill="#121215"/>
+  <g fill="none" stroke-width="3">
+    <use href="#links" stroke="#66452e" marker-end="url(#arrow)"/>
+    <use href="#links" class="flow"/>
+  </g>
+  <g transform="translate(123 78)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Student A</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Own cart</text>
+  </g>
+  <g transform="translate(123 222)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Student B</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Own cart</text>
+  </g>
+  <g transform="translate(447 150)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#ff892c" stroke-width="2" fill="#32231c"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Smart Pool</text>
+    <text y="26" font-size="20" fill="#d0cdd1">One restaurant</text>
+  </g>
+  <g transform="translate(740 150)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#ff892c" stroke-width="2" fill="#32231c"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">AutoSplit</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Confirm &amp; pay</text>
+  </g>
+  <g transform="translate(1060 78)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Bag A</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Private code</text>
+  </g>
+  <g transform="translate(1060 222)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Bag B</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Private code</text>
+  </g>
+</svg>

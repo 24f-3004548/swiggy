@@ -312,16 +312,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"menu_items": {
+                },"food_guide_events": {
                   Row: {
-                    "available": boolean,"created_at": string,"description": string,"dietary": string,"id": string,"name": string,"packaging_paise": number,"price_paise": number,"restaurant_id": string,"sort_order": number,"spicy": boolean,"tax_paise": number
+                    "action": string,"created_at": string,"id": string,"item_id": string | null,"query_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "available"?: boolean,"created_at"?: string,"description"?: string,"dietary": string,"id": string,"name": string,"packaging_paise"?: number,"price_paise": number,"restaurant_id": string,"sort_order"?: number,"spicy"?: boolean,"tax_paise"?: number
+                    "action": string,"created_at"?: string,"id"?: string,"item_id"?: string | null,"query_id": string
                   }
                   Update: {
-                    "available"?: boolean,"created_at"?: string,"description"?: string,"dietary"?: string,"id"?: string,"name"?: string,"packaging_paise"?: number,"price_paise"?: number,"restaurant_id"?: string,"sort_order"?: number,"spicy"?: boolean,"tax_paise"?: number
+                    "action"?: string,"created_at"?: string,"id"?: string,"item_id"?: string | null,"query_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "food_guide_events_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "menu_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "food_guide_events_query_id_fkey"
+      columns: ["query_id"]
+isOneToOne: false
+      referencedRelation: "food_guide_queries"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"food_guide_queries": {
+                  Row: {
+                    "created_at": string,"fallback": boolean,"hub_id": string,"id": string,"intent": NonNullable<Json>,"intent_source": string,"request_id": string,"result_count": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"fallback"?: boolean,"hub_id": string,"id"?: string,"intent": NonNullable<Json>,"intent_source": string,"request_id": string,"result_count": number,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"fallback"?: boolean,"hub_id"?: string,"id"?: string,"intent"?: NonNullable<Json>,"intent_source"?: string,"request_id"?: string,"result_count"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "food_guide_queries_hub_id_fkey"
+      columns: ["hub_id"]
+isOneToOne: false
+      referencedRelation: "campus_hubs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"menu_items": {
+                  Row: {
+                    "available": boolean,"category": string,"created_at": string,"description": string,"dietary": string,"filling": boolean,"high_protein": boolean,"id": string,"name": string,"packaging_paise": number,"price_paise": number,"restaurant_id": string,"sort_order": number,"spicy": boolean,"tax_paise": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "available"?: boolean,"category"?: string,"created_at"?: string,"description"?: string,"dietary": string,"filling"?: boolean,"high_protein"?: boolean,"id": string,"name": string,"packaging_paise"?: number,"price_paise": number,"restaurant_id": string,"sort_order"?: number,"spicy"?: boolean,"tax_paise"?: number
+                  }
+                  Update: {
+                    "available"?: boolean,"category"?: string,"created_at"?: string,"description"?: string,"dietary"?: string,"filling"?: boolean,"high_protein"?: boolean,"id"?: string,"name"?: string,"packaging_paise"?: number,"price_paise"?: number,"restaurant_id"?: string,"sort_order"?: number,"spicy"?: boolean,"tax_paise"?: number
                   }
                   Relationships: [
                     {
@@ -568,7 +614,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "checkout_confirm":
+            "campus_analytics":
+{ Args: { "p_range": string }; Returns: Json
+                           },
+"checkout_confirm":
 { Args: { "p_pool_id": string,"p_quote_version": number,"p_request_id": string }; Returns: Json
                            },
 "checkout_pay":
@@ -612,6 +661,12 @@ isOneToOne: false
                            },
 "order_pickup":
 { Args: { "p_alternate_hub_id": string,"p_assistance": string,"p_order_id": string,"p_request_id": string }; Returns: Json
+                           },
+"record_guide_event":
+{ Args: { "p_action": string,"p_item_id": string,"p_query_id": string }; Returns: undefined
+                           },
+"record_guide_query":
+{ Args: { "p_fallback": boolean,"p_hub_id": string,"p_intent": Json,"p_intent_source": string,"p_request_id": string,"p_result_count": number }; Returns: string
                            },
 "replace_cart":
 { Args: { "p_expected_version": number,"p_hub_id": string,"p_lines": Json }; Returns: Json

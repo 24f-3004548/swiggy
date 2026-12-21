@@ -28,6 +28,8 @@ export type Session = {
   mode: "demo" | "account";
   signedIn: boolean;
   preferences: Preferences | null;
+  /** From app_metadata.role. Null when signed out or in demo mode. */
+  role?: "student" | "admin" | null;
 };
 
 /** Body of PUT /api/cart. Prices are never accepted from the client. */
@@ -66,6 +68,7 @@ export type ApiErrorCode =
   | "invalid_pickup_code"
   | "pickup_locked"
   | "pickup_not_ready"
+  | "unknown_query"
   | "internal_error";
 
 export type ApiError = { error: { code: ApiErrorCode; message: string } };

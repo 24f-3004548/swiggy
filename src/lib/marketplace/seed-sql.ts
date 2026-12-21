@@ -1,5 +1,5 @@
 import { DEMO_CAMPUSES } from "@/lib/demo/fixture";
-import { DEMO_ITEMS, DEMO_RESTAURANTS } from "./demo-catalog";
+import { DEMO_ITEM_DETAILS, DEMO_ITEMS, DEMO_RESTAURANTS } from "./demo-catalog";
 import { DEMO_OFFERS } from "@/lib/checkout/autosplit";
 
 export function text(value: string): string {
@@ -73,6 +73,11 @@ export function buildCatalogSeedSql(): string {
     integer(offer.minSubtotalPaise),
     integer(offer.discountPaise),
   ]);
+  const details = (id: string) => {
+    const found = DEMO_ITEM_DETAILS[id];
+    if (!found) throw new Error(`missing item details for ${id}`);
+    return found;
+  };
   const items = DEMO_ITEMS.map((item, index) => [
     text(item.id),
     text(item.restaurantId),
@@ -85,6 +90,9 @@ export function buildCatalogSeedSql(): string {
     integer(item.taxPaise),
     String(item.available),
     integer(index),
+    text(details(item.id).category),
+    String(details(item.id).filling),
+    String(details(item.id).highProtein),
   ]);
 
   return `-- GENERATED from src/lib/marketplace/demo-catalog.ts. Do not edit by hand.
@@ -113,7 +121,8 @@ on conflict do nothing;
 
 insert into public.menu_items (
   id, restaurant_id, name, description, dietary, spicy,
-  price_paise, packaging_paise, tax_paise, available, sort_order
+  price_paise, packaging_paise, tax_paise, available, sort_order,
+  category, filling, high_protein
 ) values
 ${rows(items)}
 on conflict (id) do update set
@@ -121,7 +130,8 @@ on conflict (id) do update set
   description = excluded.description, dietary = excluded.dietary, spicy = excluded.spicy,
   price_paise = excluded.price_paise, packaging_paise = excluded.packaging_paise,
   tax_paise = excluded.tax_paise, available = excluded.available,
-  sort_order = excluded.sort_order;
+  sort_order = excluded.sort_order, category = excluded.category,
+  filling = excluded.filling, high_protein = excluded.high_protein;
 
 insert into public.restaurant_offers (restaurant_id, label, min_subtotal_paise, discount_paise) values
 ${rows(offers)}

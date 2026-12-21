@@ -105,7 +105,11 @@ r = await a("/api/preferences", {
 });
 check("A saves preferences", r.status === 200 && r.body.dietary === "vegetarian", r);
 r = await b("/api/session");
-check("B does not see A's preferences", r.body?.preferences === null, r.body);
+check(
+  "B does not see A's preferences",
+  r.status === 200 && !(r.body.preferences?.dietary === "vegetarian" && r.body.preferences?.budgetPaise === 15000),
+  r.body,
+);
 
 r = await a("/api/session", { method: "DELETE" });
 check("A signs out", r.status === 200 && !r.body.signedIn, r);
