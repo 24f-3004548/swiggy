@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title">
+  <title id="title">Next.js request paths for local Supabase accounts and browser demo data</title>
+  <style>
+    text {font-family:Arial,Helvetica,sans-serif;text-anchor:middle}
+    .flow {stroke:#ff963f;stroke-dasharray:5 13;stroke-linecap:round}
+    @media (prefers-reduced-motion:no-preference) {
+      .flow {animation:move 1.8s linear infinite}
+    }
+    @keyframes move {to {stroke-dashoffset:-36}}
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ff963f"/></marker>
+    <g id="links">
+      <path d="M243 150H325"/>
+      <path d="M553 150H570Q595 150 595 125V98Q595 78 615 78H639"/>
+      <path d="M553 150H570Q595 150 595 175V202Q595 222 615 222H639"/>
+      <path d="M867 78H945"/>
+      <path d="M867 222H945"/>
+    </g>
+  </defs>
+  <rect width="1200" height="300" rx="24" fill="#121215"/>
+  <g fill="none" stroke-width="3">
+    <use href="#links" stroke="#66452e" marker-end="url(#arrow)"/>
+    <use href="#links" class="flow"/>
+  </g>
+  <g transform="translate(130 150)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Next.js</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Browser UI</text>
+  </g>
+  <g transform="translate(440 150)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#ff892c" stroke-width="2" fill="#32231c"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Route handlers</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Validate requests</text>
+  </g>
+  <g transform="translate(754 78)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Supabase</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Auth + Postgres</text>
+  </g>
+  <g transform="translate(754 222)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Demo data</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Seeded catalog</text>
+  </g>
+  <g transform="translate(1060 78)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Checkout</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Order + pickup</text>
+  </g>
+  <g transform="translate(1060 222)">
+    <rect x="-112" y="-50" width="224" height="100" rx="16" stroke="#45454e" stroke-width="2" fill="#1d1d22"/>
+    <text y="-4" font-size="25" font-weight="bold" fill="#fff9ef">Pricing</text>
+    <text y="26" font-size="20" fill="#d0cdd1">Solo + pooled</text>
+  </g>
+</svg>

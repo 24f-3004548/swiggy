@@ -30,8 +30,8 @@ function main(page: Page) {
 }
 
 async function openCart(page: Page) {
-  // Bottom bar on mobile, sidebar on desktop; both are "Main" navigation.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Cart/ }).filter({ visible: true }).click();
+  // The header cart works at every width; the mobile bottom bar has no cart tab.
+  await page.getByRole("banner").getByRole("link", { name: /^Cart/ }).click();
   await expect(main(page).getByRole("heading", { level: 1, name: /Your cart/ })).toBeVisible();
 }
 
@@ -47,9 +47,10 @@ test.describe("demo, integrated", () => {
     await page.goto("/");
     await expect(main(page).getByRole("link", { name: "Set up campus" })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-    for (const name of ["Home", "Explore", "Cart", "Account"]) {
+    for (const name of ["Home", "Explore", "Food Guide", "Pools", "Account"]) {
       await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
     }
+    await expect(page.getByRole("banner").getByRole("link", { name: /^Cart/ })).toBeVisible();
     await nav.getByRole("link", { name: /^Explore/ }).click();
     await expect(main(page).getByRole("heading", { name: "Choose a campus and pickup hub" })).toBeVisible();
     await nav.getByRole("link", { name: /^Account/ }).click();

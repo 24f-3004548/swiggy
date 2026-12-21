@@ -92,13 +92,14 @@ describe("demo mode without Supabase configuration", () => {
   it("reports a demo session", async () => {
     expect(await read(await getSession())).toEqual({
       status: 200,
-      body: { mode: "demo", signedIn: false, preferences: null },
+      body: { mode: "demo", signedIn: false, preferences: null, role: null },
       cache: "private, no-store",
     });
     expect((await read(await deleteSession(request("/api/session", { method: "DELETE" })))).body).toEqual({
       mode: "demo",
       signedIn: false,
       preferences: null,
+      role: null,
     });
   });
 
@@ -153,6 +154,7 @@ describe("accounts configured, signed out", () => {
       mode: "account",
       signedIn: false,
       preferences: null,
+      role: null,
     });
     expect((await read(await getCatalog(request("/api/catalog?hubId=gate-2")))).status).toBe(200);
   });
@@ -326,7 +328,7 @@ describe("accounts configured, signed in", () => {
     const client = fakeClient({ user: USER });
     createClient.mockResolvedValue(client);
     const response = await read(await deleteSession(request("/api/session", { method: "DELETE" })));
-    expect(response.body).toEqual({ mode: "account", signedIn: false, preferences: null });
+    expect(response.body).toEqual({ mode: "account", signedIn: false, preferences: null, role: null });
     expect(client.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 });

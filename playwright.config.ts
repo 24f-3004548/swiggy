@@ -6,6 +6,9 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
+  // Local machines also run Supabase and dev servers; keep the suite stable under load.
+  workers: process.env.CI ? undefined : 3,
+  expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
@@ -23,5 +26,8 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    // Desktop and mobile projects share one client address; lift the per-minute
+    // Food Guide limit on this test server only. Production keeps the default.
+    env: { FOOD_GUIDE_RATE_LIMIT_PER_MINUTE: "1000" },
   },
 });

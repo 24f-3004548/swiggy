@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Search, TriangleAlert } from "lucide-react";
+import { ArrowRight, Compass, Search, TriangleAlert } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { HomeOrderBanner } from "@/components/orders/home-order-banner";
@@ -179,6 +179,7 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
         </p>
         <PreferenceSummary preferences={preferences} />
         <HomeSearch />
+        <CravingEntry />
         <HomeOrderBanner />
       </header>
 
@@ -376,5 +377,24 @@ function HubRestaurants({ hubName, pools }: { hubName: string; pools: React.Reac
         </ul>
       </section>
     </>
+  );
+}
+
+/** Entry point into Food Guide from the top of Home. */
+function CravingEntry() {
+  return (
+    <Link
+      href="/food-guide"
+      className="mt-4 flex max-w-xl items-center gap-4 rounded-2xl bg-elevated px-4 py-3.5 transition-colors hover:bg-surface"
+    >
+      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-background">
+        <Compass className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Tell us what you&apos;re craving</span>
+        <span className="block text-sm text-secondary">Food Guide finds meals and pools in English, Hindi or Hinglish.</span>
+      </span>
+      <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
+    </Link>
   );
 }

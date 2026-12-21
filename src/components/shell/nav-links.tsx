@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Activity, CircleUserRound, Receipt, House, MapPin, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, CircleUserRound, Compass, House, MapPin, Receipt, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 
 type Destination = {
@@ -11,16 +11,18 @@ type Destination = {
   label: string;
   shortLabel: string;
   icon: LucideIcon;
-  /** Sidebar only; the bottom bar keeps four destinations. */
+  /** Sidebar only; the bottom bar keeps five destinations. */
   desktopOnly?: boolean;
 };
 
-// Only destinations that work today. Pulse is reached from Home and Pools on mobile.
+// Only destinations that work today. On mobile the cart lives in the header, and
+// Orders and Pulse are reached from Home, Pools and Account.
 const DESTINATIONS: readonly Destination[] = [
   { href: "/", label: "Home", shortLabel: "Home", icon: House },
   { href: "/explore", label: "Explore", shortLabel: "Explore", icon: Search },
+  { href: "/food-guide", label: "Food Guide", shortLabel: "Food Guide", icon: Compass },
   { href: "/pools", label: "Pools", shortLabel: "Pools", icon: UsersRound },
-  { href: "/cart", label: "Cart", shortLabel: "Cart", icon: ShoppingBag },
+  { href: "/cart", label: "Cart", shortLabel: "Cart", icon: ShoppingBag, desktopOnly: true },
   { href: "/login", label: "Account", shortLabel: "Account", icon: CircleUserRound },
   { href: "/orders", label: "Orders", shortLabel: "Orders", icon: Receipt, desktopOnly: true },
   { href: "/pulse", label: "Campus Pulse", shortLabel: "Pulse", icon: Activity, desktopOnly: true },
@@ -149,5 +151,20 @@ function BottomList({ isActive }: { isActive: IsActive }) {
         })}
       </ul>
     </nav>
+  );
+}
+
+/** Header cart shortcut with the item count. The mobile bottom bar has no cart tab. */
+export function HeaderCart() {
+  const count = useCartCount();
+  return (
+    <Link
+      href="/cart"
+      aria-label={cartLabel(count) ?? "Cart"}
+      className="relative flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface active:bg-surface"
+    >
+      <ShoppingBag aria-hidden="true" className="size-5" />
+      <CountBadge count={count} className="absolute top-0.5 right-0" />
+    </Link>
   );
 }

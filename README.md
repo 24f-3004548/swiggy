@@ -1,33 +1,116 @@
 # Swiggy Quad
 
-Swiggy Quad is a campus-focused food experience for college students. It treats a campus as a community with shared schedules, budgets, restaurants, and delivery hubs—not just a collection of individual orders.
+![Swiggy Quad — Eat together. Spend less. Four campus routes meet at a takeaway bag tagged Gate 2.](docs/assets/quad-hero.svg)
 
-The goal is to make campus food ordering more coordinated, affordable, and social. Students can discover compatible orders, join a shared restaurant pool while keeping their own carts, split costs transparently, and collect individually tagged orders at a convenient campus hub.
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#the-gate-2-demo">Try the demo</a> ·
+  <a href="#build-checklist">Build checklist</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#local-accounts">Local accounts</a> ·
+  <a href="#testing">Testing</a>
+</p>
 
-## Ideas
+**Order your own meal. Share the delivery.** Students ordering from the same restaurant can meet at a campus pickup hub without coordinating in a group chat. Each student keeps a private cart, confirms their own share and collects a tagged bag with a personal code.
 
-### Campus pooling
+> Independent prototype for **Swiggy Campus — Food for Thought**. Payments, delivery and pickup handoff are simulated. The fee schedule illustrates the competition demo.
 
-The core Swiggy Quad concept is to bring together students ordering from the same restaurant around the same time. Pooling can reduce per-student delivery costs and avoid multiple riders making separate trips to the same campus. Each student keeps control of their own items and payment, while the combined order can be delivered to a shared campus pickup point.
+## Quick start
 
-### Zero-Wait
+For the browser demo, install Node.js and pnpm, then run the following from the repository root. Leave both public Supabase settings unset. No Docker or provider keys are needed.
 
-Lunch breaks are short, and the 1–2 pm rush can leave students waiting so long that their next lecture has already started. Zero-Wait would let students schedule orders around their class and lunch-break times. Swiggy could coordinate that planned demand with restaurants and delivery partners, helping orders arrive in the intended eating window instead of joining an unmanaged rush.
+```sh
+pnpm install
+pnpm dev
+```
 
-### DineTogether
+Open [localhost:3000](http://localhost:3000), choose **Quad Demo Campus** and select **Gate 2**. For two independent students, use [local accounts](#local-accounts).
 
-DineTogether would help students find others who want to share a meal or explore a cafe. It could be useful for students new to campus, anyone looking to meet people, or someone who would rather not try a new place alone. Small, opt-in dining groups could start through college partnerships at public venues, with student-organised meetups as a possible next step.
+## The Gate 2 demo
 
-## Product principles
+![Two students bring separate carts to a Smart Pool. AutoSplit calculates their shares and each student receives a separate bag and code.](docs/assets/pool-journey.svg)
 
-- Make group ordering optional; students should not need a social circle to order food.
-- Keep each student's cart, choices, and payment clear and independent.
-- Coordinate around campus routines and pickup hubs.
-- Make social dining opt-in and use public meeting places.
-- Be transparent about estimates and avoid promising delivery times the service cannot guarantee.
+1. **Find a meal.** Open Explore, choose Midnight Biryani and add the Spicy Paneer Rice Bowl. The bowl costs ₹129, plus ₹5 packaging and ₹6 tax.
+2. **Join a pool.** Open Pools and choose a compatible Gate 2 pool. Watch the delivery estimate change as students join or leave.
+3. **Check your share.** When the pool locks with at least two students, review AutoSplit. Everyone confirms before simulated payment opens. If the quote changes, everyone reviews it again.
+4. **Collect your bag.** Follow the order to the hub, open your private pickup code and try the simulated handoff. Alternate pickup is available.
 
-This repository describes a product concept informed by the accompanying research and design brief; it does not imply these features are currently available in Swiggy.
+| Students in pool | Delivery per student | Bowl total | Saving vs solo |
+| ---: | ---: | ---: | ---: |
+| 1 | ₹40 | ₹180 | — |
+| 2 | ₹20 | ₹160 | ₹20 |
+| 3 | ₹10 | ₹150 | ₹30 |
+| 4+ | ₹0 | **₹140** | **₹40** |
 
-## Working in this repository
+These estimates use the [demo fee schedule](src/lib/pricing/delivery-fee.ts) before restaurant offers. The fourth student brings the bowl within a ₹140 budget. Pool capacity is a separate limit.
 
-Start with [product context](context.md) and [design guidance](design.md). The [implementation plan](implementation-plan.md) describes the full pilot. The [work plan](work-plan.md) gives the current build order, file ownership and acceptance checks. Codex and Claude workers share [agent instructions](AGENTS.md).
+## Build checklist
+
+**4 of 8 rounds complete** · Current focus **Food Guide and campus analytics**
+
+- [x] **01 · Foundation** — Campus onboarding, hub selection, saved preferences and pricing in integer paise.
+- [x] **02 · Marketplace** — Search, dietary and budget filters, menus, Supabase sign-in and private carts.
+- [x] **03 · Smart Pools** — Create, join and leave pools, see fee changes, find matches and browse aggregate Campus Pulse activity.
+- [x] **04 · AutoSplit and pickup** — Shared dishes, equal or itemized splits, versioned quotes, simulated payments, tracking and pickup codes.
+- [ ] **05 · Food Guide and analytics** — In progress on `feature/food-guide-analytics`. English and Hinglish search, meal cards, pool suggestions and a campus dashboard.
+- [ ] **06 · Zero-Wait** — Schedule meals around class breaks, manage recurring windows and handle delays.
+- [ ] **07 · DineTogether** — Discover opt-in meals at public venues, Open Seat and Food Circles with reporting and blocking.
+- [ ] **08 · Operations and pilot** — Staff pickup verification, role-specific tools, accessibility checks and pilot measurement.
+
+**Still to verify** · Supabase Realtime subscriptions and expired-session refresh. Pool rooms already refresh by polling. The current pickup screen simulates the staff handoff.
+
+## Architecture
+
+![Next.js route handlers validate requests. Account data flows through Supabase to checkout and pickup. The demo catalog supports local pricing.](docs/assets/system-map.svg)
+
+| Layer | Responsibility |
+| --- | --- |
+| [Next.js App Router](src/app/) | React and TypeScript screens, responsive Tailwind layouts and route handlers |
+| [Browser adapters](src/lib/client/) | Local demo state, session-aware requests and recovery after stale updates |
+| [Pools](src/lib/pools/) | Membership, capacity, deadlines and delivery estimates |
+| [Checkout](src/lib/checkout/) | Split calculations, quote validation and order transitions |
+| [Supabase](supabase/) | Auth, Postgres transactions, Row Level Security and seeded test accounts |
+
+The browser demo uses a seeded catalog and local simulation. In account mode, the server derives identity from the session and calculates prices from trusted records. Other students see aggregate participation. Cart contents and pickup codes stay private.
+
+## Local accounts
+
+Use Docker and the Supabase CLI to run the multi-student flow. From the repository root, run these commands after installing dependencies.
+
+```sh
+supabase start
+cp -n .env.example .env.local
+pnpm dev
+```
+
+The copy command preserves an existing `.env.local`. Check the following entries against `supabase status` and restart the development server after edits.
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+DEMO_MODE=false
+```
+
+Use your local project URL and publishable key if they differ. Keep `.env.local` and secret keys out of Git. To return to the browser demo, clear both public Supabase values and restart the server.
+
+**Try two students** · Open [Sign in](http://localhost:3000/login) in a regular window and a private window. Use `student.a@quad.test` and `student.b@quad.test` with the local test password `quad-local-test`. Choose Gate 2 and different dishes from Midnight Biryani. Create a pool in one window and join from the other. Both students should see ₹20 delivery and only their own cart.
+
+See [local database setup](supabase/README.md) for migrations, additional accounts and API checks.
+
+## Testing
+
+Run the browser suite with both public Supabase values unset. Install Chromium once before the first run.
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test:run
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Playwright builds the production app and exercises desktop and mobile layouts. The standard suite uses the browser demo and mocked account responses. Run `supabase test db --local` separately against the seeded local database to check permissions and transactions.
+
+## Project notes
+
+[Product context](context.md) · [Design guide](design.md) · [Implementation roadmap](implementation-plan.md) · [Work plan](work-plan.md) · [Contributor instructions](AGENTS.md)
