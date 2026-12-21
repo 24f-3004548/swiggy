@@ -38,20 +38,20 @@ const CONFLICT_COPY: Record<string, string> = {
  * and leave with request IDs that are reused on retry.
  */
 export function usePoolRoom(id: string) {
-  const { adapter, noteServerTime, upsert } = usePools();
-  const scope = adapter ? `${adapter.kind}:${id}` : "";
+  const { adapter, scopeKey, noteServerTime, upsert } = usePools();
+  const scope = adapter ? `${scopeKey}:${id}` : "";
   const [data, setData] = useScopedState<RoomData>(scope, EMPTY);
-  const [pending, setPending] = useState<Action | null>(null);
+  const [pending, setPending] = useScopedState<Action | null>(scope, null);
   const [notice, setNotice] = useScopedState<RoomNotice>(scope, null);
-  const pendingRef = useRef<Action | null>(null);
-  const retryRef = useRef<{ action: Action; version: number; requestId: string } | null>(null);
+  const pendingScopes = useRef(new Set<string>());
+  const retryByScope = useRef(new Map<string, { action: Action; version: number; requestId: string }>());
   const failuresRef = useRef(0);
-  const inFlightRef = useRef(false);
+  const inFlightRef = useRef(new Set<string>());
   const [attempt, setAttempt] = useState(0);
 
   const load = useCallback(async () => {
-    if (!adapter || inFlightRef.current) return;
-    inFlightRef.current = true;
+    if (!adapter || inFlightRef.current.has(scope)) return;
+    inFlightRef.current.add(scope);
     try {
       const result = await adapter.get(id);
       noteServerTime(result.serverTime);
@@ -72,9 +72,9 @@ export function usePoolRoom(id: string) {
             },
       );
     } finally {
-      inFlightRef.current = false;
+      inFlightRef.current.delete(scope);
     }
-  }, [adapter, id, noteServerTime, setData, upsert]);
+  }, [adapter, id, noteServerTime, scope, setData, upsert]);
 
   // Closed pools no longer change; stop polling but keep focus and reconnect refreshes.
   const polling = data.pool === null || data.pool.status === "OPEN";
@@ -123,21 +123,21 @@ export function usePoolRoom(id: string) {
     async (action: Action): Promise<Pool | null> => {
       const pool = data.pool;
       // A ref, not state, so a second tap in the same frame is ignored.
-      if (!adapter || !pool || pendingRef.current) return null;
-      pendingRef.current = action;
+      if (!adapter || !pool || pendingScopes.current.has(scope)) return null;
+      pendingScopes.current.add(scope);
       setPending(action);
       setNotice(null);
       // Reuse the request ID when retrying the same change after a lost response.
-      const previous = retryRef.current;
+      const previous = retryByScope.current.get(scope);
       const requestId =
         previous && previous.action === action && previous.version === pool.version
           ? previous.requestId
           : newRequestId();
-      retryRef.current = { action, version: pool.version, requestId };
+      retryByScope.current.set(scope, { action, version: pool.version, requestId });
       try {
         const run = action === "join" ? adapter.join : adapter.leave;
         const result = await run(pool.id, { version: pool.version, requestId });
-        retryRef.current = null;
+        retryByScope.current.delete(scope);
         noteServerTime(result.serverTime);
         upsert(result.pool);
         setData({ pool: result.pool, loadError: null, reconnecting: false, updatedAt: Date.now() });
@@ -150,7 +150,7 @@ export function usePoolRoom(id: string) {
           });
           return null;
         }
-        retryRef.current = null;
+        retryByScope.current.delete(scope);
         const conflict = error instanceof ApiError && error.status === 409;
         setNotice({
           tone: conflict ? "info" : "error",
@@ -162,11 +162,11 @@ export function usePoolRoom(id: string) {
         if (conflict) await load();
         return null;
       } finally {
-        pendingRef.current = null;
+        pendingScopes.current.delete(scope);
         setPending(null);
       }
     },
-    [adapter, data.pool, load, noteServerTime, setData, setNotice, upsert],
+    [adapter, data.pool, load, noteServerTime, scope, setData, setNotice, setPending, upsert],
   );
 
   return {

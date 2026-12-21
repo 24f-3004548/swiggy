@@ -12,10 +12,12 @@ import { newRequestId } from "@/lib/client/pools";
 const POLL_MS = 5_000;
 const MAX_BACKOFF_MS = 30_000;
 
-export function useOrdersAdapter(): OrdersAdapter | null {
-  const { state, mode } = usePreferences();
+export function useOrdersAdapter(): { adapter: OrdersAdapter; scope: string } | null {
+  const { state, mode, accountId } = usePreferences();
   if (state.status !== "ready") return null;
-  return mode === "account" ? accountOrdersAdapter : mode === "demo" ? demoOrdersAdapter : null;
+  if (mode === "account") return { adapter: accountOrdersAdapter, scope: `account:${accountId ?? "unknown"}` };
+  if (mode === "demo") return { adapter: demoOrdersAdapter, scope: "demo" };
+  return null;
 }
 
 type Loaded<T> = {
@@ -30,12 +32,12 @@ const EMPTY: Loaded<never> = { data: null, loadError: null, reconnecting: false,
 function useLive<T>(scope: string, fetcher: (() => Promise<T>) | null, live: (data: T | null) => boolean) {
   const [state, setState] = useScopedState<Loaded<T>>(scope, EMPTY);
   const failures = useRef(0);
-  const inFlight = useRef(false);
+  const inFlight = useRef(new Set<string>());
   const [attempt, setAttempt] = useState(0);
 
   const load = useCallback(async () => {
-    if (!fetcher || inFlight.current) return;
-    inFlight.current = true;
+    if (!fetcher || inFlight.current.has(scope)) return;
+    inFlight.current.add(scope);
     try {
       const data = await fetcher();
       failures.current = 0;
@@ -54,9 +56,9 @@ function useLive<T>(scope: string, fetcher: (() => Promise<T>) | null, live: (da
             },
       );
     } finally {
-      inFlight.current = false;
+      inFlight.current.delete(scope);
     }
-  }, [fetcher, setState]);
+  }, [fetcher, scope, setState]);
 
   const polling = live(state.data);
   useEffect(() => {
@@ -102,30 +104,31 @@ export type Notice = { tone: "info" | "error"; text: string } | null;
  * Runs one mutation at a time. Request IDs are reused when the same action is
  * retried after a lost response, so the server can deduplicate it.
  */
-function useMutation() {
-  const pendingRef = useRef<string | null>(null);
-  const [pending, setPending] = useState<string | null>(null);
-  const retryRef = useRef<{ key: string; id: string } | null>(null);
+function useMutation(scope: string) {
+  const pendingScopes = useRef(new Set<string>());
+  const [pending, setPending] = useScopedState<string | null>(scope, null);
+  const retryByScope = useRef(new Map<string, { key: string; id: string }>());
 
   const run = useCallback(async <T,>(key: string, action: (requestId: string) => Promise<T>) => {
-    if (pendingRef.current) return { ok: false as const, error: null };
-    pendingRef.current = key;
+    if (pendingScopes.current.has(scope)) return { ok: false as const, error: null };
+    pendingScopes.current.add(scope);
     setPending(key);
-    const requestId = retryRef.current?.key === key ? retryRef.current.id : newRequestId();
-    retryRef.current = { key, id: requestId };
+    const previous = retryByScope.current.get(scope);
+    const requestId = previous?.key === key ? previous.id : newRequestId();
+    retryByScope.current.set(scope, { key, id: requestId });
     try {
       const value = await action(requestId);
-      retryRef.current = null;
+      retryByScope.current.delete(scope);
       return { ok: true as const, value };
     } catch (error) {
       // Keep the ID only when we can't know whether the server applied it.
-      if (!(error instanceof ApiError && error.status === 0)) retryRef.current = null;
+      if (!(error instanceof ApiError && error.status === 0)) retryByScope.current.delete(scope);
       return { ok: false as const, error };
     } finally {
-      pendingRef.current = null;
+      pendingScopes.current.delete(scope);
       setPending(null);
     }
-  }, []);
+  }, [scope, setPending]);
 
   return { pending, run };
 }
@@ -142,14 +145,19 @@ function failureNotice(error: unknown, lost: string): Notice {
 const checkoutLive = (c: Checkout | null) => c === null || (c.status !== "CONFIRMED" && c.status !== "CANCELLED");
 
 export function useCheckout(poolId: string) {
-  const adapter = useOrdersAdapter();
+  const owner = useOrdersAdapter();
+  const adapter = owner?.adapter ?? null;
   const fetcher = useCallback(
     async () => (adapter ? (await adapter.getCheckout(poolId)).checkout : Promise.reject(new Error("no adapter"))),
     [adapter, poolId],
   );
-  const live = useLive<Checkout>(adapter ? `${adapter.kind}:${poolId}` : "", adapter ? fetcher : null, checkoutLive);
-  const { pending, run } = useMutation();
-  const [notice, setNotice] = useState<Notice>(null);
+  const live = useLive<Checkout>(
+    owner ? `${owner.scope}:${poolId}` : "",
+    adapter ? fetcher : null,
+    checkoutLive,
+  );
+  const { pending, run } = useMutation(owner?.scope ?? "");
+  const [notice, setNotice] = useScopedState<Notice>(owner?.scope ?? "", null);
 
   const act = async (key: string, call: (requestId: string, c: Checkout) => Promise<{ checkout: Checkout }>, lost: string) => {
     const c = live.data;
@@ -189,14 +197,15 @@ export function useCheckout(poolId: string) {
 const orderLive = (o: Order | null) => o === null || o.status !== "COMPLETED";
 
 export function useOrder(id: string) {
-  const adapter = useOrdersAdapter();
+  const owner = useOrdersAdapter();
+  const adapter = owner?.adapter ?? null;
   const fetcher = useCallback(
     async () => (adapter ? (await adapter.getOrder(id)).order : Promise.reject(new Error("no adapter"))),
     [adapter, id],
   );
-  const live = useLive<Order>(adapter ? `${adapter.kind}:${id}` : "", adapter ? fetcher : null, orderLive);
-  const { pending, run } = useMutation();
-  const [notice, setNotice] = useState<Notice>(null);
+  const live = useLive<Order>(owner ? `${owner.scope}:${id}` : "", adapter ? fetcher : null, orderLive);
+  const { pending, run } = useMutation(owner?.scope ?? "");
+  const [notice, setNotice] = useScopedState<Notice>(owner?.scope ?? "", null);
 
   const apply = async (key: string, call: (requestId: string) => Promise<{ order: Order }>) => {
     if (!adapter) return false;
@@ -224,10 +233,14 @@ export function useOrder(id: string) {
 const listLive = () => true;
 
 export function useOrderList() {
-  const adapter = useOrdersAdapter();
+  const owner = useOrdersAdapter();
+  const adapter = owner?.adapter ?? null;
   const fetcher = useCallback(
     async () => (adapter ? (await adapter.listOrders()).orders : Promise.reject(new Error("no adapter"))),
     [adapter],
   );
-  return { ...useLive<OrderSummary[]>(adapter ? adapter.kind : "", adapter ? fetcher : null, listLive), adapter };
+  return {
+    ...useLive<OrderSummary[]>(owner?.scope ?? "", adapter ? fetcher : null, listLive),
+    adapter,
+  };
 }

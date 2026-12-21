@@ -97,6 +97,8 @@ Use your local project URL and publishable key if they differ. Keep `.env.local`
 
 See [local database setup](supabase/README.md) for migrations, additional accounts and API checks.
 
+Session state is refreshed when a tab regains focus and when another tab signs in or out. Carts, orders, Food Guide search history and unsent drafts are scoped to the signed-in account. A Food Guide draft is saved only in the current tab; after a session expires, sign in again in that tab to recover the same account's draft. Closing the tab clears unsent drafts.
+
 ## Testing
 
 Run the browser suite with both public Supabase values unset. Install Chromium once before the first run.

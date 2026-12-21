@@ -28,6 +28,8 @@ export type Session = {
   mode: "demo" | "account";
   signedIn: boolean;
   preferences: Preferences | null;
+  /** Stable owner scope for private browser state. Never an authorization input. */
+  userId?: string | null;
   /** From app_metadata.role. Null when signed out or in demo mode. */
   role?: "student" | "admin" | null;
 };

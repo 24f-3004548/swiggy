@@ -29,6 +29,7 @@ export type PoolListState =
 type PoolsValue = {
   adapter: PoolsAdapter | null;
   hubId: string | null;
+  scopeKey: string;
   list: PoolListState;
   refresh: () => void;
   /** The viewer's OPEN pool at this hub, which blocks other pools and other restaurants. */
@@ -61,16 +62,16 @@ export function errorMessage(error: unknown, fallback: string) {
 const LOADING: PoolListState = { status: "loading" };
 
 export function PoolsProvider({ children }: { children: ReactNode }) {
-  const { state, mode } = usePreferences();
+  const { state, mode, accountId } = usePreferences();
   const ready = state.status === "ready" && (mode === "demo" || mode === "account");
   const hubId = ready ? state.preferences.hubId : null;
   const adapter = ready ? (mode === "account" ? accountPoolsAdapter : demoPoolsAdapter) : null;
-  const scope = adapter && hubId ? `${adapter.kind}:${hubId}` : "";
+  const scope = adapter && hubId ? `${adapter.kind}:${accountId ?? "demo"}:${hubId}` : "";
 
   const [list, setList] = useScopedState<PoolListState>(scope, LOADING);
   const offsetRef = useRef(0);
   const failuresRef = useRef(0);
-  const inFlightRef = useRef(false);
+  const inFlightRef = useRef(new Set<string>());
   const timerRef = useRef<number | undefined>(undefined);
 
   const noteServerTime = useCallback((iso: string) => {
@@ -80,8 +81,8 @@ export function PoolsProvider({ children }: { children: ReactNode }) {
   const serverNow = useCallback((clientNow?: number) => (clientNow ?? Date.now()) + offsetRef.current, []);
 
   const load = useCallback(async () => {
-    if (!adapter || !hubId || inFlightRef.current) return;
-    inFlightRef.current = true;
+    if (!adapter || !hubId || inFlightRef.current.has(scope)) return;
+    inFlightRef.current.add(scope);
     try {
       const data = await adapter.list(hubId);
       noteServerTime(data.serverTime);
@@ -97,9 +98,9 @@ export function PoolsProvider({ children }: { children: ReactNode }) {
         return { status: "error", message: errorMessage(error, "Couldn't load pools.") };
       });
     } finally {
-      inFlightRef.current = false;
+      inFlightRef.current.delete(scope);
     }
-  }, [adapter, hubId, noteServerTime, setList]);
+  }, [adapter, hubId, noteServerTime, scope, setList]);
 
   // Poll while visible, with backoff after failures; refresh on focus, reconnect and demo changes.
   useEffect(() => {
@@ -181,8 +182,19 @@ export function PoolsProvider({ children }: { children: ReactNode }) {
   }, [list]);
 
   const value = useMemo<PoolsValue>(
-    () => ({ adapter, hubId, list, refresh, membership, lockedMembership, serverNow, noteServerTime, upsert }),
-    [adapter, hubId, list, refresh, membership, lockedMembership, serverNow, noteServerTime, upsert],
+    () => ({
+      adapter,
+      hubId,
+      scopeKey: scope,
+      list,
+      refresh,
+      membership,
+      lockedMembership,
+      serverNow,
+      noteServerTime,
+      upsert,
+    }),
+    [adapter, hubId, scope, list, refresh, membership, lockedMembership, serverNow, noteServerTime, upsert],
   );
   return <PoolsContext value={value}>{children}</PoolsContext>;
 }

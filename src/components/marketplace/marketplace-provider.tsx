@@ -73,10 +73,14 @@ type MarketplaceValue = {
 const MarketplaceContext = createContext<MarketplaceValue | null>(null);
 
 export function MarketplaceProvider({ children }: { children: ReactNode }) {
-  const { state, mode } = usePreferences();
+  const { state, mode, accountId } = usePreferences();
   const active = state.status === "ready" && (mode === "demo" || mode === "account");
   return (
-    <HubMarketplace hubId={active ? state.preferences.hubId : null} account={mode === "account"}>
+    <HubMarketplace
+      hubId={active ? state.preferences.hubId : null}
+      account={mode === "account"}
+      accountId={accountId}
+    >
       {children}
     </HubMarketplace>
   );
@@ -188,9 +192,9 @@ function useDemoCartStore(hubId: string | null, enabled: boolean) {
 type RemoteCart = { cart: Cart | null; error: string | null; saving: boolean };
 const REMOTE_EMPTY: RemoteCart = { cart: null, error: null, saving: false };
 
-function useAccountCart(hubId: string | null, enabled: boolean) {
+function useAccountCart(hubId: string | null, enabled: boolean, accountId: string | null) {
   const [remote, setRemote] = useScopedState<RemoteCart>(
-    enabled && hubId !== null ? `account:${hubId}` : "",
+    enabled && hubId !== null ? `account:${accountId ?? "unknown"}:${hubId}` : "",
     REMOTE_EMPTY,
   );
   const [attempt, setAttempt] = useState(0);
@@ -224,7 +228,7 @@ function useAccountCart(hubId: string | null, enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [hubId, enabled, attempt, setCart, setRemote]);
+  }, [hubId, enabled, accountId, attempt, setCart, setRemote]);
 
   const retry = useCallback(() => {
     setRemote(REMOTE_EMPTY);
@@ -241,22 +245,24 @@ type PendingReplace = { item: CatalogItem; quantity: number; currentRestaurant: 
 function HubMarketplace({
   hubId,
   account,
+  accountId,
   children,
 }: {
   /** Null until a campus and hub are known for the current mode. */
   hubId: string | null;
   account: boolean;
+  accountId: string | null;
   children: ReactNode;
 }) {
   // Demo and account data, and each hub's cart, never share state.
-  const scope = hubId === null ? "" : `${account ? "account" : "demo"}:${hubId}`;
+  const scope = hubId === null ? "" : `${account ? `account:${accountId ?? "unknown"}` : "demo"}:${hubId}`;
   const { catalog, retry: retryCatalog } = useCatalog(hubId);
   const demo = useDemoCartStore(hubId, !account);
-  const remote = useAccountCart(hubId, account);
+  const remote = useAccountCart(hubId, account, accountId);
   const [notice, setNotice] = useScopedState<CartNotice>(scope, null);
   const [pendingReplace, setPendingReplace] = useScopedState<PendingReplace | null>(scope, null);
   const { membership } = usePools();
-  const savingRef = useRef(false);
+  const savingScopes = useRef(new Set<string>());
 
   const itemsById = catalog.status === "ready" ? catalog.itemsById : null;
   const restaurantsById = catalog.status === "ready" ? catalog.restaurantsById : null;
@@ -301,8 +307,8 @@ function HubMarketplace({
       }
 
       const previous = remote.cart;
-      if (!previous || savingRef.current) return;
-      savingRef.current = true;
+      if (!previous || savingScopes.current.has(scope)) return;
+      savingScopes.current.add(scope);
       remote.setSaving(true);
       // Show the new quantities immediately; the quote settles when the server answers.
       remote.setCart({ ...previous, restaurantId: nextRestaurant, lines });
@@ -335,11 +341,11 @@ function HubMarketplace({
           });
         }
       } finally {
-        savingRef.current = false;
+        savingScopes.current.delete(scope);
         remote.setSaving(false);
       }
     },
-    [account, demo, hubId, remote, setNotice],
+    [account, demo, hubId, remote, scope, setNotice],
   );
 
   const setQuantity = useCallback(

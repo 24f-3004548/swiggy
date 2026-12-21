@@ -1,11 +1,19 @@
 "use client";
 
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ApiError, api } from "@/lib/client/api";
+import { ApiError, api, SESSION_INVALID_EVENT } from "@/lib/client/api";
 import type { Session } from "@/lib/client/types";
 import type { Preferences } from "@/lib/demo/preferences";
 
 const DEMO_SESSION: Session = { mode: "demo", signedIn: false, preferences: null };
+const SESSION_CHANNEL = "quad-session-change";
+
+function notifyOtherTabs() {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel(SESSION_CHANNEL);
+  channel.postMessage("refresh");
+  channel.close();
+}
 
 export type SessionState =
   | { status: "loading" }
@@ -58,6 +66,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL);
+    const refresh = (hideCurrentSession: boolean) => {
+      if (hideCurrentSession) setState({ status: "loading" });
+      setAttempt((n) => n + 1);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.data === "refresh") refresh(true);
+    };
+    const onFocus = () => refresh(false);
+    const onInvalid = () => {
+      notifyOtherTabs();
+      refresh(true);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh(true);
+    };
+    channel?.addEventListener("message", onMessage);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener(SESSION_INVALID_EVENT, onInvalid);
+    return () => {
+      channel?.removeEventListener("message", onMessage);
+      channel?.close();
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener(SESSION_INVALID_EVENT, onInvalid);
+    };
+  }, []);
+
   const retry = useCallback(() => {
     setState({ status: "loading" });
     setAttempt((n) => n + 1);
@@ -68,6 +106,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const session = await api.signIn(email, password);
       if (!session.signedIn) return { ok: false, message: "Couldn't sign you in. Try again." };
       setState({ status: "ready", session, apiAvailable: true });
+      notifyOtherTabs();
       return { ok: true };
     } catch (error) {
       if (error instanceof ApiError && error.unavailable) {
@@ -84,6 +123,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const session = await api.signOut();
       setState({ status: "ready", session, apiAvailable: true });
+      notifyOtherTabs();
       return { ok: true };
     } catch (error) {
       return { ok: false, message: error instanceof ApiError ? error.message : "Couldn't sign out. Try again." };

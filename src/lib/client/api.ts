@@ -17,6 +17,7 @@ import type { PoolChange, PoolCreate, PoolList, PoolResult, PulseFeed } from "./
 import type { Cart, CartLine, Catalog, Session } from "./types";
 
 const TIMEOUT_MS = 10_000;
+export const SESSION_INVALID_EVENT = "quad:session-invalid";
 
 export class ApiError extends Error {
   constructor(
@@ -71,6 +72,9 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
   }
 
   if (!response.ok) {
+    if (response.status === 401 && path !== "/api/session" && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(SESSION_INVALID_EVENT));
+    }
     const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
     throw new ApiError(
       response.status,

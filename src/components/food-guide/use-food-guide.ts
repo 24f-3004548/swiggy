@@ -24,11 +24,11 @@ export type Turn = {
 const MAX_RECENTS = 6;
 const MAX_TURNS = 12;
 
-export function recentsKey(mode: string) {
-  return `quad:guide-recent:${mode}`;
+export function recentsKey(scope: string) {
+  return `quad:guide-recent:${scope}`;
 }
-const sessionKey = (mode: string, hubId: string) => `quad:guide-session:${mode}:${hubId}`;
-export const GUIDE_DRAFT_KEY = "quad:guide-draft";
+const sessionKey = (scope: string, hubId: string) => `quad:guide-session:${scope}:${hubId}`;
+export const guideDraftKey = (scope: string, hubId: string) => `quad:guide-draft:${scope}:${hubId}`;
 
 function readJson<T>(storage: () => Storage, key: string, fallback: T): T {
   try {
@@ -57,6 +57,7 @@ const session = () => window.sessionStorage;
 export function useFoodGuide(
   mode: "demo" | "account",
   hubId: string,
+  storageScope: string,
   /** Demo mode only: the browser's simulated pools and cart, sent as estimate hints. */
   demoContext: () => GuideRequest["demo"],
 ) {
@@ -67,17 +68,17 @@ export function useFoodGuide(
 
   // Restore after mount so server and first client render match.
   useEffect(() => {
-    const restored = readJson<Turn[]>(session, sessionKey(mode, hubId), []).filter((t) => t.status === "done");
+    const restored = readJson<Turn[]>(session, sessionKey(storageScope, hubId), []).filter((t) => t.status === "done");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from browser storage
     setTurns(restored);
-    setRecents(readJson<string[]>(local, recentsKey(mode), []));
+    setRecents(readJson<string[]>(local, recentsKey(storageScope), []));
     setHydrated(true);
     return () => controllerRef.current?.abort();
-  }, [mode, hubId]);
+  }, [storageScope, hubId]);
 
   useEffect(() => {
-    if (hydrated) writeJson(session, sessionKey(mode, hubId), turns.filter((t) => t.status === "done"));
-  }, [turns, hydrated, mode, hubId]);
+    if (hydrated) writeJson(session, sessionKey(storageScope, hubId), turns.filter((t) => t.status === "done"));
+  }, [turns, hydrated, storageScope, hubId]);
 
   const intent = [...turns].reverse().find((t) => t.status === "done")?.response?.intent ?? null;
 
@@ -94,7 +95,7 @@ export function useFoodGuide(
         setTurns((current) => current.map((t) => (t.id === id ? { ...t, status: "done", response } : t)));
         setRecents((current) => {
           const next = [query, ...current.filter((q) => q.toLowerCase() !== query.toLowerCase())].slice(0, MAX_RECENTS);
-          writeJson(local, recentsKey(mode), next);
+          writeJson(local, recentsKey(storageScope), next);
           return next;
         });
       } catch (error) {
@@ -118,7 +119,7 @@ export function useFoodGuide(
         if (controllerRef.current === controller) controllerRef.current = null;
       }
     },
-    [hubId, mode, demoContext],
+    [hubId, mode, storageScope, demoContext],
   );
 
   const ask = useCallback(
@@ -155,11 +156,11 @@ export function useFoodGuide(
   const clearRecents = useCallback(() => {
     setRecents([]);
     try {
-      window.localStorage.removeItem(recentsKey(mode));
+      window.localStorage.removeItem(recentsKey(storageScope));
     } catch {
       // Ignore.
     }
-  }, [mode]);
+  }, [storageScope]);
 
   const track = useCallback((queryId: string, action: GuideAction, itemId: string | null) => {
     // Best effort: metrics never block or fail an action.

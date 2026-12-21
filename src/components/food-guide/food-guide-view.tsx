@@ -20,7 +20,7 @@ import type { Hub } from "@/lib/demo/fixture";
 import { formatRupees } from "@/lib/demo/format";
 import { BUDGET_OPTIONS_PAISE, DIETARY_OPTIONS } from "@/lib/demo/preferences";
 import { GuideResultCard } from "./guide-result-card";
-import { GUIDE_DRAFT_KEY, useFoodGuide, type Turn } from "./use-food-guide";
+import { guideDraftKey, useFoodGuide, type Turn } from "./use-food-guide";
 import { useKeyboardInset } from "./use-keyboard-inset";
 
 /** Shown only if the suggestions endpoint can't be reached. Prompts, not answers. */
@@ -47,8 +47,19 @@ export function FoodGuideSkeleton() {
 }
 
 export function FoodGuideView() {
+  const { mode, accountId } = usePreferences();
+  const storageScope = mode === "account" ? `account:${accountId ?? "unknown"}` : "demo";
   return (
-    <RequireHub fallback={<FoodGuideSkeleton />}>{({ hub }) => <FoodGuide hub={hub} />}</RequireHub>
+    <RequireHub fallback={<FoodGuideSkeleton />}>
+      {({ hub }) => (
+        <FoodGuide
+          key={`${storageScope}:${hub.id}`}
+          hub={hub}
+          mode={mode === "account" ? "account" : "demo"}
+          storageScope={storageScope}
+        />
+      )}
+    </RequireHub>
   );
 }
 
@@ -75,12 +86,19 @@ function ResultSkeleton() {
   );
 }
 
-function FoodGuide({ hub }: { hub: Hub }) {
-  const { mode } = usePreferences();
+function FoodGuide({
+  hub,
+  mode,
+  storageScope,
+}: {
+  hub: Hub;
+  mode: "demo" | "account";
+  storageScope: string;
+}) {
   const { list } = usePools();
   const { catalog, cart } = useMarketplace();
   const params = useSearchParams();
-  const guideMode = mode === "account" ? "account" : "demo";
+  const guideMode = mode;
 
   // Latest pools and cart, read at send time so hints are never stale.
   const latest = useRef({ list, cart });
@@ -107,7 +125,7 @@ function FoodGuide({ hub }: { hub: Hub }) {
     };
   }, []);
 
-  const guide = useFoodGuide(guideMode, hub.id, demoContext);
+  const guide = useFoodGuide(guideMode, hub.id, storageScope, demoContext);
   const [suggestions, setSuggestions] = useState<GuideSuggestion[] | null>(null);
   const latestTurnRef = useRef<HTMLElement>(null);
 
@@ -174,7 +192,7 @@ function FoodGuide({ hub }: { hub: Hub }) {
         ) : null}
       </header>
 
-      <Composer onAsk={guide.ask} />
+      <Composer draftKey={guideDraftKey(storageScope, hub.id)} onAsk={guide.ask} />
 
       {turnCount === 0 ? (
         <StartPanel
@@ -221,7 +239,7 @@ function FoodGuide({ hub }: { hub: Hub }) {
 
 // ---------------------------------------------------------------------------
 
-function Composer({ onAsk }: { onAsk: (query: string) => boolean }) {
+function Composer({ onAsk, draftKey }: { onAsk: (query: string) => boolean; draftKey: string }) {
   const inset = useKeyboardInset();
   const inputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
@@ -230,15 +248,15 @@ function Composer({ onAsk }: { onAsk: (query: string) => boolean }) {
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from browser storage
-      setDraft(window.sessionStorage.getItem(GUIDE_DRAFT_KEY) ?? "");
+      setDraft(window.sessionStorage.getItem(draftKey) ?? "");
     } catch {
       // Ignore.
     }
-  }, []);
+  }, [draftKey]);
   const update = (value: string) => {
     setDraft(value);
     try {
-      window.sessionStorage.setItem(GUIDE_DRAFT_KEY, value);
+      window.sessionStorage.setItem(draftKey, value);
     } catch {
       // Ignore.
     }

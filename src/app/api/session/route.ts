@@ -5,8 +5,8 @@ import { MarketplaceError } from "@/lib/marketplace/errors";
 import { fetchPreferences } from "@/lib/marketplace/repository";
 import type { Session } from "@/lib/marketplace/types";
 
-const DEMO_SESSION: Session = { mode: "demo", signedIn: false, preferences: null, role: null };
-const SIGNED_OUT: Session = { mode: "account", signedIn: false, preferences: null, role: null };
+const DEMO_SESSION: Session = { mode: "demo", signedIn: false, preferences: null, userId: null, role: null };
+const SIGNED_OUT: Session = { mode: "account", signedIn: false, preferences: null, userId: null, role: null };
 
 // Authorization data lives in app_metadata, which students cannot edit.
 const roleOf = (user: User): "student" | "admin" =>
@@ -30,6 +30,7 @@ export async function GET() {
       mode: "account",
       signedIn: true,
       preferences: await fetchPreferences(account.supabase, account.user.id),
+      userId: account.user.id,
       role: roleOf(account.user),
     };
     return json(session);
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
       mode: "account",
       signedIn: true,
       preferences: await fetchPreferences(account.supabase, data.user.id),
+      userId: data.user.id,
       role: roleOf(data.user),
     };
     return json(session);

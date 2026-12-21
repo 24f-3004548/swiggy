@@ -62,6 +62,8 @@ function saveLocalPreferences(preferences: Preferences): boolean {
 export function usePreferences() {
   const { state: session, saveAccountPreferences } = useSession();
   const mode = sessionMode(session);
+  const accountId =
+    session.status === "ready" && session.session.signedIn ? (session.session.userId ?? "unknown") : null;
   const raw = useSyncExternalStore(subscribe, readSnapshot, readServerSnapshot);
 
   const state = useMemo<PreferencesState>(() => {
@@ -109,5 +111,5 @@ export function usePreferences() {
     [save, state],
   );
 
-  return { state, mode, save, setHub };
+  return { state, mode, accountId, save, setHub };
 }
