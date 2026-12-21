@@ -82,6 +82,25 @@ async function estimate(card: Locator, label: RegExp) {
 }
 
 test.describe("food guide, integrated", () => {
+  test("real endpoint falls back safely when providers are unavailable and keeps cart actions", async ({ page }) => {
+    await seed(page);
+    await page.goto("/food-guide");
+    await ask(page, "Bhai 150 ke andar kuch spicy bata");
+
+    await expect(main(page).getByRole("status")).toContainText(
+      "Food Guide couldn't reach live restaurant data. Showing demo results.",
+    );
+    await expect(main(page).getByText("Demo results", { exact: true })).toBeVisible();
+    expect(await cards(page).count()).toBeGreaterThan(0);
+
+    const result = cards(page).first();
+    const name = (await result.getByRole("heading", { level: 3 }).innerText()).trim();
+    await result.getByRole("button", { name: `Add ${name}` }).click();
+    await expect(result.getByRole("group", { name: `${name} quantity` })).toContainText("1");
+    await page.goto("/cart");
+    await expect(main(page)).toContainText(name);
+  });
+
   test("starts with prompts and filters, not an empty chat", async ({ page }) => {
     await seed(page);
     await page.goto("/food-guide");
@@ -97,7 +116,7 @@ test.describe("food guide, integrated", () => {
     await page.goto("/food-guide");
     await ask(page, "Find something filling under ₹150");
     await expect(filters(page)).toContainText("Under ₹150");
-    await expect(main(page).getByText("Demo results")).toBeVisible();
+    await expect(main(page).getByText("Demo results", { exact: true })).toBeVisible();
     const count = await cards(page).count();
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i++) {

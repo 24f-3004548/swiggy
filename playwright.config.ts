@@ -28,6 +28,11 @@ export default defineConfig({
     timeout: 180_000,
     // Desktop and mobile projects share one client address; lift the per-minute
     // Food Guide limit on this test server only. Production keeps the default.
-    env: { FOOD_GUIDE_RATE_LIMIT_PER_MINUTE: "1000" },
+    env: {
+      FOOD_GUIDE_RATE_LIMIT_PER_MINUTE: "1000",
+      FOOD_GUIDE_FORCE_PROVIDER_FAILURE: process.env.FOOD_GUIDE_FORCE_PROVIDER_FAILURE ?? "1",
+      NEXT_PUBLIC_SUPABASE_URL: " ",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: " ",
+    },
   },
 });
