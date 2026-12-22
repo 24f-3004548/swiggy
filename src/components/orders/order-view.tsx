@@ -57,6 +57,14 @@ function OrderHistory() {
         Orders
         {list.adapter?.kind === "demo" ? <DemoBadge label="Simulated orders" /> : null}
       </h1>
+      <p className="mt-2 flex flex-wrap gap-x-5 text-[15px]">
+        <Link href="/zero-wait" className="inline-flex h-11 items-center font-medium underline underline-offset-4 hover:text-secondary">
+          Scheduled pickups
+        </Link>
+        <Link href="/routines" className="inline-flex h-11 items-center font-medium underline underline-offset-4 hover:text-secondary">
+          Routines
+        </Link>
+      </p>
     </header>
   );
   if (!list.data) {
@@ -194,6 +202,7 @@ function OrderPage({ id }: { id: string }) {
         </div>
         <div className="space-y-6">
           <Tracking order={o} restaurant={restaurant} />
+          <Adjustments order={o} pending={order.pending === "acknowledge"} onAcknowledge={order.acknowledge} />
           {o.status === "AT_HUB" ? <Handoff order={o} pending={order.pending === "collect"} onCollect={order.collect} /> : null}
           <NoticeBox notice={order.notice} />
           <section aria-labelledby="payment-title" className="rounded-2xl border border-border p-5 sm:p-6">
@@ -214,6 +223,46 @@ function OrderPage({ id }: { id: string }) {
 }
 
 /** Hub first, then bag tag, then the private code. */
+/** Items the restaurant removed after payment. The student confirms before collecting. */
+function Adjustments({ order: o, pending, onAcknowledge }: { order: Order; pending: boolean; onAcknowledge: () => Promise<boolean> }) {
+  if (o.adjustments.length === 0) return null;
+  const unseen = o.adjustments.some((a) => !a.acknowledged);
+  return (
+    <section aria-labelledby="adjustments-title" className={`rounded-2xl border p-5 sm:p-6 ${unseen ? "border-warning" : "border-border"}`}>
+      <h2 id="adjustments-title" className="text-lg font-semibold tracking-tight">
+        {o.adjustments.length === 1 ? "An item was removed" : "Items were removed"}
+      </h2>
+      <p className="mt-1 text-[15px] text-secondary">
+        The restaurant ran out after you paid. Your total only goes down. Refunds are simulated.
+      </p>
+      <ul className="mt-4 divide-y divide-border">
+        {o.adjustments.map((a) => (
+          <li key={`${a.itemId}-${a.createdAt}`} className="flex justify-between gap-4 py-2 text-[15px]">
+            <span>{a.name}</span>
+            <span className="tabular-nums">−{formatRupees(a.refundPaise)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 flex justify-between gap-4 border-t border-border pt-3 font-semibold tabular-nums">
+        <span>Refunded</span>
+        <span>{formatRupees(o.refundedPaise)}</span>
+      </p>
+      {unseen ? (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void onAcknowledge()}
+          className="mt-4 inline-flex h-11 items-center rounded-xl bg-foreground px-5 text-[15px] font-semibold text-background transition-colors hover:bg-foreground/85 disabled:cursor-wait disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "OK, I've seen this"}
+        </button>
+      ) : (
+        <p className="mt-3 text-sm text-secondary">You confirmed this change.</p>
+      )}
+    </section>
+  );
+}
+
 function PickupCard({ order: o }: { order: Order }) {
   const [shown, setShown] = useState(false);
   const collected = o.collectedAt !== null;
@@ -236,7 +285,7 @@ function PickupCard({ order: o }: { order: Order }) {
         <div>
           <dt className="text-sm text-secondary">Pickup code</dt>
           <dd className={`mt-1 text-3xl font-semibold tracking-[0.2em] tabular-nums ${collected ? "text-secondary line-through" : ""}`}>
-            {shown || collected ? o.pickupCode : "••••"}
+            {collected ? "Used" : shown ? o.pickupCode : "••••"}
           </dd>
         </div>
       </dl>

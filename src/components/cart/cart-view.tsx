@@ -125,7 +125,7 @@ export function CartForHub({ hub }: { hub: Hub }) {
         {recoveredNote}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         <section aria-labelledby="cart-items-title">
           <h2 id="cart-items-title" className="text-lg font-semibold tracking-tight">
             {restaurant ? (
@@ -194,6 +194,14 @@ export function CartForHub({ hub }: { hub: Hub }) {
               className="mt-3 inline-flex h-11 items-center text-[15px] font-medium underline underline-offset-4 hover:text-secondary"
             >
               Add more from {restaurant.name}
+            </Link>
+          ) : null}
+          {restaurant ? (
+            <Link
+              href={`/zero-wait?restaurant=${encodeURIComponent(restaurant.id)}&hub=${encodeURIComponent(hub.id)}`}
+              className="mt-1 flex h-11 w-fit items-center text-[15px] font-medium underline underline-offset-4 hover:text-secondary"
+            >
+              Schedule for a class break
             </Link>
           ) : null}
         </section>

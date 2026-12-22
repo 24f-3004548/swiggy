@@ -134,9 +134,9 @@ insert into public.orders (id, pool_id, quote_version, split_mode, created_at, p
   values ((select id from ids where name = 'o1'), (select id from ids where name = 'p1'), 1, 'ITEMIZED',
           now() - interval '15 minutes', now() - interval '14 minutes', now() - interval '12 minutes',
           now() - interval '9 minutes', now() - interval '5 minutes');
-insert into public.order_bags (order_id, participant_id, user_id, bag_tag, pickup_code, total_paise, payment_reference)
+insert into public.order_bags (order_id, participant_id, user_id, bag_tag, total_paise, payment_reference)
   select (select id from ids where name = 'o1'), cp.id, cp.user_id, 'Q-' || row_number() over (order by cp.user_id),
-         '123456', 15000, 'SIM-' || cp.user_id
+         15000, 'SIM-' || cp.user_id
   from public.checkout_participants cp where cp.pool_id = (select id from ids where name = 'p1');
 
 -- ---------------------------------------------------------------- analytics as admin

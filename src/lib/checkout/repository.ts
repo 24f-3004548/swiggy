@@ -24,6 +24,7 @@ import type {
 const ERRORS: Record<string, [MarketplaceError["code"], string]> = {
   QA400: ["invalid_request", "That request is not valid."],
   QA401: ["unauthenticated", "Sign in to continue."],
+  QA403: ["forbidden", "That action is not allowed."],
   QA404: ["unknown_hub", "Choose another hub on this campus."],
   QA407: ["unknown_checkout", "That checkout does not exist."],
   QA408: ["unknown_order", "That order does not exist."],
@@ -39,7 +40,7 @@ const ERRORS: Record<string, [MarketplaceError["code"], string]> = {
 function fail(error: PostgrestError, context: string): never {
   const known = ERRORS[error.code];
   // Use the database's own safe copy where it is more specific.
-  if (known) throw new MarketplaceError(known[0], error.code === "QA404" || error.code === "QA440" ? error.message : known[1]);
+  if (known) throw new MarketplaceError(known[0], error.code === "QA403" || error.code === "QA404" || error.code === "QA440" ? error.message : known[1]);
   console.error(`[checkout] ${context}`, error.code);
   throw new MarketplaceError("internal_error", "Something went wrong. Please try again.");
 }
@@ -156,5 +157,17 @@ export async function collectBag(supabase: QuadSupabaseClient, orderId: string, 
     p_request_id: body.requestId,
   });
   if (error) fail(error, "collect");
+  return orderResult(data);
+}
+
+/** Records that the viewer has seen items removed from their order. Idempotent. */
+export async function acknowledgeAdjustments(supabase: QuadSupabaseClient, orderId: string) {
+  // Not yet in the generated database types.
+  const rpc = supabase.rpc as unknown as (
+    name: string,
+    params: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: PostgrestError | null }>;
+  const { data, error } = await rpc.call(supabase, "acknowledge_order_adjustments", { p_order_id: orderId });
+  if (error) fail(error, "acknowledge adjustments");
   return orderResult(data);
 }

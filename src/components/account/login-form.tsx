@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { DemoButton } from "@/components/session/demo-button";
+import { demoTab } from "@/lib/client/demo-mode";
 import { DemoBadge } from "@/components/demo-badge";
 import { sessionMode, useSession } from "@/components/session/session-provider";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -86,7 +88,44 @@ function SignedIn() {
           {error}
         </p>
       ) : null}
+      <DemoButton />
+      <MoreLinks />
     </section>
+  );
+}
+
+const MORE_LINKS: { title: string; links: [string, string][] }[] = [
+  { title: "Plan ahead", links: [["/zero-wait", "Zero-Wait pickup"], ["/routines", "Routines"]] },
+  {
+    title: "Campus dining",
+    links: [["/dine-together", "DineTogether"], ["/circles", "Food Circles"], ["/pulse", "Campus Pulse"], ["/settings/social", "Social and privacy settings"]],
+  },
+  {
+    title: "Campus tools",
+    links: [["/admin", "Admin"], ["/ambassador", "Ambassador"], ["/staff", "Hub staff"], ["/vendor", "Restaurant partners"]],
+  },
+  { title: "About", links: [["/credits", "Photo credits"]] },
+];
+
+/** Destinations the five-tab mobile bar leaves out. Each page checks its own access. */
+function MoreLinks() {
+  return (
+    <nav aria-label="More from Quad" className="mt-10 grid gap-6 sm:grid-cols-2">
+      {MORE_LINKS.map(({ title, links }) => (
+        <section key={title} aria-label={title}>
+          <h2 className="text-sm font-semibold text-secondary">{title}</h2>
+          <ul className="mt-2 flex flex-col">
+            {links.map(([href, label]) => (
+              <li key={href}>
+                <Link href={href} className="flex min-h-11 items-center text-[15px] font-medium hover:text-secondary">
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </nav>
   );
 }
 
@@ -98,10 +137,10 @@ function DemoOnly({ next }: { next: string }) {
         <DemoBadge />
       </h1>
       <p className="mt-3 text-[15px] leading-relaxed text-secondary">
-        Test accounts aren&apos;t set up on this server, so sign-in is off. Browse simulated
-        restaurants instead. Your campus and cart stay in this browser only and are never copied into
-        an account.
+        Browse simulated restaurants at Gate 2. Your demo cart stays in this browser
+        and is never copied into an account.
       </p>
+      <DemoButton exit={demoTab()} />
       <Link
         href={next}
         className="mt-6 inline-flex h-12 items-center rounded-xl bg-foreground px-5 text-base font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75"
@@ -119,6 +158,7 @@ function DemoOnly({ next }: { next: string }) {
           Campus and preferences
         </Link>
       </p>
+      <MoreLinks />
     </section>
   );
 }
@@ -166,6 +206,7 @@ function SignInForm({ next }: { next: string }) {
           <DemoBadge label="Test" />
         </p>
 
+        <DemoButton />
         <form onSubmit={(event) => void submit(event)} noValidate className="mt-6 space-y-4">
           <div>
             <label htmlFor={`${id}-email`} className="text-[15px] font-medium">

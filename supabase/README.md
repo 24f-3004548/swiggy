@@ -76,3 +76,32 @@ aggregate counts, so a change notification reveals no student or cart.
 through the authorized API. The reduced local stack (`supabase start -x
 realtime,...`) has no Realtime service, so the subscription path is unverified;
 polling remains the baseline and the hook reports `live: false`.
+
+## Operations, scheduling and social (rounds 6–8)
+
+Apply the new migrations without resetting, then load the new seeds once:
+
+```bash
+supabase migration up --local
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/campus-operations.sql
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/local-test-users.sql
+```
+
+Both seed files are idempotent. Re-running `campus-operations.sql` moves the
+DineTogether meals to the next seven campus days, which resets the
+competition scenario without touching sign-ups.
+
+Test accounts (password `quad-local-test`) and their server-assigned roles:
+`admin@`, `moderator@`, `ambassador@` (Quad Demo Campus), `staff@` (Gate 2),
+`vendor@` (Midnight Biryani), `admin2@` and `staff2@` (Quad North Campus),
+`student.a@`–`student.c@` (Quad Demo Campus) and `student.d@` (Quad North Campus).
+
+Checks:
+
+```bash
+supabase test db                                    # includes operations.test.sql
+node supabase/scripts/operations-smoke.mjs http://localhost:3000   # races, roles, privacy (needs psql)
+```
+
+Setup, roles, background processing, realtime, rate limits and recovery
+procedures are in [docs/backend-operations.md](../docs/backend-operations.md).

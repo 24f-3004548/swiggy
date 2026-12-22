@@ -1,9 +1,11 @@
 "use client";
 
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { demoTab } from "@/lib/client/demo-mode";
 import { ApiError, api, SESSION_INVALID_EVENT } from "@/lib/client/api";
 import type { Session } from "@/lib/client/types";
 import type { Preferences } from "@/lib/demo/preferences";
+import { closeAllInvalidation } from "@/lib/realtime/client";
 
 const DEMO_SESSION: Session = { mode: "demo", signedIn: false, preferences: null };
 const SESSION_CHANNEL = "quad-session-change";
@@ -44,7 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    api.getSession().then(
+    (demoTab() ? Promise.resolve(DEMO_SESSION) : api.getSession()).then(
       (session) => {
         if (!cancelled) setState({ status: "ready", session, apiAvailable: true });
       },
@@ -95,6 +97,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(SESSION_INVALID_EVENT, onInvalid);
     };
   }, []);
+
+  // Realtime channels belong to one account. Close them on sign-out, expiry or a switch in another tab.
+  const userId = state.status === "ready" && state.session.signedIn ? (state.session.userId ?? null) : null;
+  const lastUserId = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastUserId.current !== null && lastUserId.current !== userId) closeAllInvalidation();
+    lastUserId.current = userId;
+  }, [userId]);
 
   const retry = useCallback(() => {
     setState({ status: "loading" });

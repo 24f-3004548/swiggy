@@ -16,6 +16,8 @@ import type { CheckoutResult, OrderList, OrderResult, PickupAssistance } from ".
 import type { PoolChange, PoolCreate, PoolList, PoolResult, PulseFeed } from "./pool-types";
 import type { Cart, CartLine, Catalog, Session } from "./types";
 
+import { demoTab } from "./demo-mode";
+
 const TIMEOUT_MS = 10_000;
 export const SESSION_INVALID_EVENT = "quad:session-invalid";
 
@@ -24,6 +26,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** The parsed error body, for routes that return extra fields (e.g. alternatives). */
+    readonly body: unknown = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -37,7 +41,7 @@ export class ApiError extends Error {
 
 const FALLBACK_MESSAGE = "Something went wrong. Try again.";
 
-async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const { json, signal: callerSignal, ...rest } = init ?? {};
@@ -48,7 +52,7 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
   try {
     response = await fetch(path, {
       ...rest,
-      credentials: "same-origin",
+      credentials: demoTab() ? "omit" : "same-origin",
       cache: "no-store",
       signal: controller.signal,
       headers: json === undefined ? rest.headers : { "content-type": "application/json", ...rest.headers },
@@ -80,6 +84,7 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
       response.status,
       typeof error?.code === "string" ? error.code : `http_${response.status}`,
       typeof error?.message === "string" ? error.message : FALLBACK_MESSAGE,
+      body,
     );
   }
   if (body === null || typeof body !== "object") {
@@ -130,6 +135,8 @@ export const api = {
   sendGuideEvent: (body: GuideEvent) => request<null>("/api/food-guide/events", { method: "POST", json: body }),
   getAnalytics: (range: AnalyticsRange, dataset: AnalyticsDataset) =>
     request<AnalyticsResponse>(`/api/admin/analytics?range=${range}&dataset=${dataset}`),
+  acknowledgeAdjustments: (id: string, body: { requestId: string }) =>
+    request<OrderResult>(`/api/orders/${encodeURIComponent(id)}/adjustments/acknowledge`, { method: "POST", json: body }),
   collectOrder: (id: string, body: { code: string; requestId: string }) =>
     request<OrderResult>(`/api/orders/${encodeURIComponent(id)}/collect`, { method: "POST", json: body }),
 };

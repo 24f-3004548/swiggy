@@ -8,15 +8,22 @@ import { DEMO_ORDERS_EVENT } from "@/lib/client/demo-orders";
 import type { Checkout, Order, OrderSummary, PickupAssistance } from "@/lib/client/order-types";
 import { accountOrdersAdapter, demoOrdersAdapter, type OrdersAdapter } from "@/lib/client/orders";
 import { newRequestId } from "@/lib/client/pools";
+import { useInvalidation } from "@/components/use-invalidation";
 
 const POLL_MS = 5_000;
+// Realtime signals on the viewer's private channel; polling continues regardless.
+const CHECKOUT_KINDS = ["checkout", "order"] as const;
+const ORDER_KINDS = ["order"] as const;
 const MAX_BACKOFF_MS = 30_000;
 
-export function useOrdersAdapter(): { adapter: OrdersAdapter; scope: string } | null {
+export function useOrdersAdapter(): { adapter: OrdersAdapter; scope: string; topic: `user:${string}` | null } | null {
   const { state, mode, accountId } = usePreferences();
   if (state.status !== "ready") return null;
-  if (mode === "account") return { adapter: accountOrdersAdapter, scope: `account:${accountId ?? "unknown"}` };
-  if (mode === "demo") return { adapter: demoOrdersAdapter, scope: "demo" };
+  if (mode === "account") {
+    const topic = accountId && accountId !== "unknown" ? (`user:${accountId}` as const) : null;
+    return { adapter: accountOrdersAdapter, scope: `account:${accountId ?? "unknown"}`, topic };
+  }
+  if (mode === "demo") return { adapter: demoOrdersAdapter, scope: "demo", topic: null };
   return null;
 }
 
@@ -156,6 +163,7 @@ export function useCheckout(poolId: string) {
     adapter ? fetcher : null,
     checkoutLive,
   );
+  useInvalidation(owner?.topic ?? null, CHECKOUT_KINDS, () => void live.load());
   const { pending, run } = useMutation(owner?.scope ?? "");
   const [notice, setNotice] = useScopedState<Notice>(owner?.scope ?? "", null);
 
@@ -204,6 +212,7 @@ export function useOrder(id: string) {
     [adapter, id],
   );
   const live = useLive<Order>(owner ? `${owner.scope}:${id}` : "", adapter ? fetcher : null, orderLive);
+  useInvalidation(owner?.topic ?? null, ORDER_KINDS, () => void live.load());
   const { pending, run } = useMutation(owner?.scope ?? "");
   const [notice, setNotice] = useScopedState<Notice>(owner?.scope ?? "", null);
 
@@ -227,6 +236,7 @@ export function useOrder(id: string) {
     setPickup: (assistance: PickupAssistance, alternateHubId: string | null) =>
       apply("pickup", (requestId) => adapter!.setPickup(id, { assistance, alternateHubId, requestId })),
     collect: (code: string) => apply("collect", (requestId) => adapter!.collect(id, { code, requestId })),
+    acknowledge: () => apply("acknowledge", (requestId) => adapter!.acknowledgeAdjustments(id, { requestId })),
   };
 }
 

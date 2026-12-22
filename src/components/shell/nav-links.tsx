@@ -3,7 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Activity, CircleUserRound, Compass, House, MapPin, Receipt, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  CircleDot,
+  CircleUserRound,
+  Compass,
+  House,
+  MapPin,
+  Receipt,
+  Repeat,
+  Search,
+  ShoppingBag,
+  Timer,
+  UsersRound,
+  UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 
 type Destination = {
@@ -16,7 +31,7 @@ type Destination = {
 };
 
 // Only destinations that work today. On mobile the cart lives in the header, and
-// Orders and Pulse are reached from Home, Pools and Account.
+// Orders, Pulse, Zero-Wait, Routines, DineTogether and Circles are reached from Home and Account.
 const DESTINATIONS: readonly Destination[] = [
   { href: "/", label: "Home", shortLabel: "Home", icon: House },
   { href: "/explore", label: "Explore", shortLabel: "Explore", icon: Search },
@@ -25,6 +40,10 @@ const DESTINATIONS: readonly Destination[] = [
   { href: "/cart", label: "Cart", shortLabel: "Cart", icon: ShoppingBag, desktopOnly: true },
   { href: "/login", label: "Account", shortLabel: "Account", icon: CircleUserRound },
   { href: "/orders", label: "Orders", shortLabel: "Orders", icon: Receipt, desktopOnly: true },
+  { href: "/zero-wait", label: "Zero-Wait", shortLabel: "Zero-Wait", icon: Timer, desktopOnly: true },
+  { href: "/routines", label: "Routines", shortLabel: "Routines", icon: Repeat, desktopOnly: true },
+  { href: "/dine-together", label: "DineTogether", shortLabel: "Dine", icon: UtensilsCrossed, desktopOnly: true },
+  { href: "/circles", label: "Food Circles", shortLabel: "Circles", icon: CircleDot, desktopOnly: true },
   { href: "/pulse", label: "Campus Pulse", shortLabel: "Pulse", icon: Activity, desktopOnly: true },
   { href: "/onboarding", label: "Campus and hub", shortLabel: "Campus", icon: MapPin, desktopOnly: true },
 ];

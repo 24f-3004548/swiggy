@@ -13,6 +13,7 @@ import type {
   MetricKey,
 } from "@/lib/client/guide-types";
 import { formatRupees } from "@/lib/demo/format";
+import { AdminOpsLinks } from "./ops-nav";
 
 type Load =
   | { status: "loading" }
@@ -57,9 +58,37 @@ const GROUPS: { title: string; keys: { key: MetricKey; label: string }[] }[] = [
     keys: [
       { key: "checkoutCompletionRate", label: "Checkout completion rate" },
       { key: "cancellationRate", label: "Cancellation rate" },
+      { key: "checkoutFailures", label: "Checkout failures" },
+    ],
+  },
+  {
+    title: "Zero-Wait and routines",
+    keys: [
+      { key: "scheduledWindows", label: "Scheduled windows" },
+      { key: "reservationsCreated", label: "Reservations" },
+      { key: "scheduledPunctualityRate", label: "Ready on time" },
+      { key: "reservationCancellationRate", label: "Reservation cancellations" },
+      { key: "routineParticipants", label: "Students with routines" },
+    ],
+  },
+  {
+    title: "Campus dining and safety",
+    keys: [
+      { key: "socialEventJoins", label: "DineTogether joins" },
+      { key: "safetyReports", label: "Safety reports" },
+    ],
+  },
+  {
+    title: "Operations",
+    keys: [
+      { key: "operationalIssues", label: "Operational issues" },
+      { key: "vendorDelayedWindows", label: "Windows delayed by restaurants" },
     ],
   },
 ];
+
+// aria-labelledby takes a space-separated id list, so ids can't contain spaces.
+const groupId = (title: string) => `group-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 function formatMetric(m: Metric): string {
   if (m.value === null) return "—";
@@ -124,6 +153,8 @@ export function AdminDashboard() {
           </p>
         </div>
       </header>
+
+      <AdminOpsLinks />
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Dataset" className="inline-flex rounded-xl bg-surface p-1">
@@ -248,12 +279,12 @@ function Dashboard({ data }: { data: AnalyticsResponse }) {
       </p>
 
       {GROUPS.map((group) => (
-        <section key={group.title} aria-labelledby={`group-${group.title}`}>
-          <h2 id={`group-${group.title}`} className="text-lg font-semibold tracking-tight">
+        <section key={group.title} aria-labelledby={groupId(group.title)}>
+          <h2 id={groupId(group.title)} className="text-lg font-semibold tracking-tight">
             {group.title}
           </h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {group.keys.map(({ key, label }) => (
+            {group.keys.filter(({ key }) => data.metrics[key]).map(({ key, label }) => (
               <li key={key}>
                 <MetricCard label={label} metric={data.metrics[key]} synthetic={data.dataset === "synthetic"} />
               </li>

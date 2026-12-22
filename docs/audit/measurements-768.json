@@ -1,0 +1,138 @@
+[
+ {
+  "width": 768,
+  "page": "/",
+  "overflow": 0,
+  "lcp": 112,
+  "cls": 0.135,
+  "smallTargets": 13
+ },
+ {
+  "width": 768,
+  "page": "/explore",
+  "overflow": 0,
+  "lcp": 104,
+  "cls": 0,
+  "smallTargets": 9
+ },
+ {
+  "width": 768,
+  "page": "/food-guide",
+  "overflow": 0,
+  "lcp": 56,
+  "cls": 0.031,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/restaurant/midnight-biryani",
+  "overflow": 0,
+  "lcp": 136,
+  "cls": 0.004,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/cart",
+  "overflow": 0,
+  "lcp": 100,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/pools",
+  "overflow": 0,
+  "lcp": 100,
+  "cls": 0,
+  "smallTargets": 4
+ },
+ {
+  "width": 768,
+  "page": "/orders",
+  "overflow": 0,
+  "lcp": 60,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/zero-wait",
+  "overflow": 0,
+  "lcp": 64,
+  "cls": 0.124,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/routines",
+  "overflow": 0,
+  "lcp": 436,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/dine-together",
+  "overflow": 0,
+  "lcp": 64,
+  "cls": 0,
+  "smallTargets": 5
+ },
+ {
+  "width": 768,
+  "page": "/circles",
+  "overflow": 0,
+  "lcp": 72,
+  "cls": 0,
+  "smallTargets": 6
+ },
+ {
+  "width": 768,
+  "page": "/admin",
+  "overflow": 0,
+  "lcp": 28,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/admin/hubs",
+  "overflow": 0,
+  "lcp": 48,
+  "cls": 0.047,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/vendor",
+  "overflow": 0,
+  "lcp": 68,
+  "cls": 0.273,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/staff",
+  "overflow": 0,
+  "lcp": 32,
+  "cls": 0.041,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/ambassador",
+  "overflow": 0,
+  "lcp": 32,
+  "cls": 0.057,
+  "smallTargets": 0
+ },
+ {
+  "width": 768,
+  "page": "/settings/social",
+  "overflow": 0,
+  "lcp": 32,
+  "cls": 0,
+  "smallTargets": 0
+ }
+]

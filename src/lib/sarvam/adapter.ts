@@ -6,24 +6,37 @@
  * validated and constrained to the catalog vocabulary.
  */
 import { z } from "zod";
-import type { CatalogVocabulary } from "@/lib/food-guide/intent";
+import { parseQuery, type CatalogVocabulary } from "@/lib/food-guide/intent";
 import { ProviderError } from "@/lib/food-guide/provider";
 import type { GuideIntent } from "@/lib/food-guide/types";
 import { sarvamPost, type SarvamClientOptions, type SarvamConfig } from "./client";
-import { chatCompletionSchema, intentJsonSchema, modelIntentSchema } from "./schemas";
+import { chatCompletionSchema, extractJsonObject, readModelIntent } from "./schemas";
 
 export const SARVAM_CHAT_MODEL = "sarvam-105b";
 
-function content(response: unknown): string {
+/** How many times a truncated or unparseable intent answer is asked for. */
+const INTENT_ATTEMPTS = 2;
+
+const INTENT_PROMPT =
+  "Convert a student's food request (English, Hindi or Hinglish) into JSON. Keys: " +
+  "budgetRupees (integer maximum total the student mentioned, or null), " +
+  "dietary (vegetarian|eggetarian|vegan|jain|null), spicy (true|false|null), " +
+  "groupSize (people eating together including the student, or null), " +
+  "sort (cheapest if they ask for cheap or sasta food, else null), " +
+  "terms (dish or ingredient words the student wrote, in English, or []). " +
+  "Use null when the request does not say. Never guess. Reply with one line of minified JSON only.";
+
+function choice(response: unknown): { text: string; truncated: boolean } {
   const parsed = chatCompletionSchema.safeParse(response);
-  const text = parsed.success ? parsed.data.choices[0].message.content : null;
-  if (!text) throw new ProviderError("invalid_response");
-  return text;
+  const first = parsed.success ? parsed.data.choices[0] : null;
+  if (!first?.message.content) throw new ProviderError("invalid_response");
+  return { text: first.message.content, truncated: first.finish_reason === "length" };
 }
 
 /**
- * Extracts structured intent. Returns only fields the model set, filtered to
- * known categories and restaurants.
+ * Extracts structured intent. Returns only fields the model set. Food words
+ * are mapped through the rules vocabulary, so categories, restaurants and
+ * attributes always come from code tables, never from model text.
  */
 export async function extractIntent(
   config: SarvamConfig,
@@ -31,63 +44,48 @@ export async function extractIntent(
   vocabulary: CatalogVocabulary,
   options: SarvamClientOptions = {},
 ): Promise<Partial<GuideIntent>> {
-  const categories = [...vocabulary.categories];
-  const restaurantIds = vocabulary.restaurants.map((restaurant) => restaurant.id);
-  const response = await sarvamPost(
-    config,
-    "/v1/chat/completions",
-    {
-      model: SARVAM_CHAT_MODEL,
-      temperature: 0,
-      max_tokens: 300,
-      reasoning_effort: null,
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: "food_guide_intent", schema: intentJsonSchema(categories, restaurantIds) },
+  let json: Record<string, unknown> | null = null;
+  for (let attempt = 1; attempt <= INTENT_ATTEMPTS && !json; attempt++) {
+    const response = await sarvamPost(
+      config,
+      "/v1/chat/completions",
+      {
+        model: SARVAM_CHAT_MODEL,
+        temperature: 0,
+        max_tokens: 160,
+        reasoning_effort: null,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: INTENT_PROMPT },
+          { role: "user", content: query },
+        ],
       },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You convert a student's food request (English, Hindi or Hinglish) into JSON filters. " +
-            "Only use the allowed categories and restaurant IDs. Use null or [] when the request does not say. " +
-            "budgetRupees is the maximum total the student mentioned. Never invent anything else. " +
-            `Restaurants: ${vocabulary.restaurants.map((r) => `${r.id} = ${r.name}`).join("; ")}.`,
-        },
-        { role: "user", content: query },
-      ],
-    },
-    options,
-  );
-
-  let json: unknown;
-  try {
-    json = JSON.parse(content(response));
-  } catch (error) {
-    throw error instanceof ProviderError ? error : new ProviderError("invalid_response");
+      options,
+    );
+    const { text, truncated } = choice(response);
+    json = truncated ? null : extractJsonObject(text);
   }
-  const parsed = modelIntentSchema.safeParse(json);
-  if (!parsed.success) throw new ProviderError("invalid_response");
+  if (!json) throw new ProviderError("invalid_response");
 
-  const model = parsed.data;
-  const known = new Set(categories);
-  const knownRestaurants = new Set(restaurantIds);
+  const model = readModelIntent(json);
   const set: Partial<GuideIntent> = {};
-  if (model.budgetRupees != null) set.budgetPaise = model.budgetRupees * 100;
-  if (model.dietary != null) set.dietary = model.dietary;
-  const cats = (model.categories ?? []).filter((category) => known.has(category));
-  if (cats.length > 0) set.categories = cats;
-  const restaurants = (model.restaurantIds ?? []).filter((id) => knownRestaurants.has(id));
-  if (restaurants.length > 0) set.restaurantIds = restaurants;
-  const terms = (model.terms ?? []).map((term) => term.toLowerCase()).filter((term) => /^[a-z ]{2,24}$/.test(term));
-  if (terms.length > 0) set.terms = terms;
-  if (model.spicy != null) set.spicy = model.spicy;
-  if (model.highProtein) set.highProtein = true;
-  if (model.filling) set.filling = true;
-  if (model.zeroDelivery) set.zeroDelivery = true;
-  if (model.poolOnly || model.zeroDelivery) set.poolOnly = true;
-  if (model.groupSize != null) set.groupSize = model.groupSize;
-  if (model.sort != null) set.sort = model.sort;
+  if (model.budgetRupees !== undefined) set.budgetPaise = model.budgetRupees * 100;
+  if (model.dietary !== undefined) set.dietary = model.dietary;
+  if (model.spicy !== undefined) set.spicy = model.spicy;
+  if (model.groupSize !== undefined) set.groupSize = model.groupSize;
+  if (model.sort === "cheapest") set.sort = "cheapest";
+
+  // Words like "meetha" or "momos" become categories and terms only when the
+  // code vocabulary recognises them. Filler words and invented values drop out.
+  const words = (model.terms ?? []).filter((term) => term.length <= 40).join(" ");
+  if (words) {
+    const mapped = parseQuery(words, vocabulary).set;
+    if (mapped.categories) set.categories = mapped.categories;
+    if (mapped.terms) set.terms = mapped.terms;
+    if (mapped.restaurantIds) set.restaurantIds = mapped.restaurantIds;
+    if (mapped.filling) set.filling = true;
+    if (mapped.highProtein) set.highProtein = true;
+  }
   return set;
 }
 
@@ -129,6 +127,6 @@ export async function composeReply(
     },
     options,
   );
-  const parsed = replySchema.safeParse(content(response));
+  const parsed = replySchema.safeParse(choice(response).text);
   return parsed.success ? parsed.data : null;
 }

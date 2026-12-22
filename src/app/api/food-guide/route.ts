@@ -3,6 +3,7 @@ import { MarketplaceError } from "@/lib/marketplace/errors";
 import { runFoodGuide } from "@/lib/food-guide/orchestrator";
 import { RateLimiter } from "@/lib/food-guide/provider";
 import { parseGuideRequest } from "@/lib/food-guide/schemas";
+import { clientAddress, takeLimit } from "@/lib/operations/rate-limit";
 
 /** Searches per minute per client. Defaults to 20; tests may raise it, within bounds. */
 export function searchLimit(env: Record<string, string | undefined> = process.env): number {
@@ -10,13 +11,9 @@ export function searchLimit(env: Record<string, string | undefined> = process.en
   return Number.isInteger(value) && value >= 1 && value <= 1000 ? value : 20;
 }
 
-// Per server instance. Signed-in students are keyed by account, others by address.
+// Fallback when the shared database limiter is unavailable. Signed-in students
+// are keyed by account, others by address.
 const limiter = new RateLimiter(searchLimit(), 60_000);
-
-function clientKey(request: Request, userId: string | null): string {
-  if (userId) return `user:${userId}`;
-  return `ip:${request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local"}`;
-}
 
 /**
  * Food Guide search. Works without credentials using the demo catalog and the
@@ -28,7 +25,16 @@ export async function POST(request: Request) {
     const body = parseGuideRequest(await readJson(request));
     const account = await getAccount();
     const user = account.configured ? account.user : null;
-    if (!limiter.take(clientKey(request, user?.id ?? null))) {
+    const allowed = await takeLimit({
+      scope: "food_guide",
+      limit: searchLimit(),
+      windowSeconds: 60,
+      supabase: account.configured ? account.supabase : null,
+      userId: user?.id ?? null,
+      address: clientAddress(request),
+      fallback: limiter,
+    });
+    if (!allowed) {
       throw new MarketplaceError("rate_limited", "Too many searches. Wait a moment and try again.");
     }
     const response = await runFoodGuide(body, {

@@ -99,6 +99,15 @@ export type OrderStatus = "CONFIRMED" | "PREPARING" | "OUT_FOR_DELIVERY" | "AT_H
 
 export type PickupAssistance = "NONE" | "STEP_FREE" | "STAFF_HANDOFF" | "ALTERNATE_HUB";
 
+/** An item removed after payment, with its simulated refund. Must be acknowledged before collection. */
+export type OrderAdjustment = {
+  itemId: string;
+  name: string;
+  refundPaise: number;
+  createdAt: string;
+  acknowledged: boolean;
+};
+
 export type Order = {
   id: string;
   poolId: string;
@@ -121,7 +130,8 @@ export type Order = {
   paymentReference: string;
   /** Private to the viewer. */
   bagTag: string;
-  pickupCode: string;
+  /** Null once the bag is collected. */
+  pickupCode: string | null;
   collectedAt: string | null;
   pickupAttemptsRemaining: number;
   pickupAssistance: PickupAssistance;
@@ -129,6 +139,10 @@ export type Order = {
   /** True until dispatch; assistance and hub changes are locked afterwards. */
   assistanceEditable: boolean;
   estimatedArrival: string | null;
+  /** Items removed by the restaurant after payment, oldest first. */
+  adjustments: OrderAdjustment[];
+  /** Sum of simulated refunds for this student. */
+  refundedPaise: number;
 };
 
 export type OrderSummary = Pick<

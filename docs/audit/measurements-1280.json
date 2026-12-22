@@ -1,0 +1,138 @@
+[
+ {
+  "width": 1280,
+  "page": "/",
+  "overflow": 0,
+  "lcp": 152,
+  "cls": 0.207,
+  "smallTargets": 13
+ },
+ {
+  "width": 1280,
+  "page": "/explore",
+  "overflow": 0,
+  "lcp": 144,
+  "cls": 0,
+  "smallTargets": 9
+ },
+ {
+  "width": 1280,
+  "page": "/food-guide",
+  "overflow": 0,
+  "lcp": 64,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/restaurant/midnight-biryani",
+  "overflow": 0,
+  "lcp": 80,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/cart",
+  "overflow": 0,
+  "lcp": 80,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/pools",
+  "overflow": 0,
+  "lcp": 28,
+  "cls": 0,
+  "smallTargets": 4
+ },
+ {
+  "width": 1280,
+  "page": "/orders",
+  "overflow": 0,
+  "lcp": 24,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/zero-wait",
+  "overflow": 0,
+  "lcp": 60,
+  "cls": 0.088,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/routines",
+  "overflow": 0,
+  "lcp": 356,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/dine-together",
+  "overflow": 0,
+  "lcp": 96,
+  "cls": 0,
+  "smallTargets": 5
+ },
+ {
+  "width": 1280,
+  "page": "/circles",
+  "overflow": 0,
+  "lcp": 116,
+  "cls": 0,
+  "smallTargets": 6
+ },
+ {
+  "width": 1280,
+  "page": "/admin",
+  "overflow": 0,
+  "lcp": 48,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/admin/hubs",
+  "overflow": 0,
+  "lcp": 68,
+  "cls": 0.027,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/vendor",
+  "overflow": 0,
+  "lcp": 116,
+  "cls": 0.266,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/staff",
+  "overflow": 0,
+  "lcp": 88,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/ambassador",
+  "overflow": 0,
+  "lcp": 68,
+  "cls": 0.006,
+  "smallTargets": 0
+ },
+ {
+  "width": 1280,
+  "page": "/settings/social",
+  "overflow": 0,
+  "lcp": 52,
+  "cls": 0,
+  "smallTargets": 0
+ }
+]

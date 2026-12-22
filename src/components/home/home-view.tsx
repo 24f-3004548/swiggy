@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Compass, Search, TriangleAlert } from "lucide-react";
+import { ArrowRight, Compass, Repeat, Search, Timer, TriangleAlert, UtensilsCrossed } from "lucide-react";
+import { DemoButton } from "@/components/session/demo-button";
+import { CampusBuddies } from "./campus-buddies";
 import { DemoBadge } from "@/components/demo-badge";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { HomeOrderBanner } from "@/components/orders/home-order-banner";
@@ -66,12 +68,14 @@ export function HomeView() {
           body={state.message}
           action={{ label: "Try again", onClick: retry }}
         />
+        <DemoButton />
       </div>
     );
   }
   if (state.status === "signed-out") {
     return (
       <div className={PAGE}>
+        <DemoWelcome />
         <StatePanel
           headingLevel={1}
           title="Sign in to see food at your campus"
@@ -84,11 +88,26 @@ export function HomeView() {
   if (state.status !== "ready") {
     return (
       <div className={PAGE}>
+        <DemoWelcome />
         <SetupPrompt invalid={state.status === "invalid"} />
       </div>
     );
   }
   return <ReadyHome preferences={state.preferences} setHub={setHub} />;
+}
+
+function DemoWelcome() {
+  return (
+    <section className="mb-7 flex flex-wrap-reverse items-center justify-between gap-1 overflow-hidden rounded-3xl bg-[#211c19] px-6 py-5 text-white sm:px-9">
+      <div>
+        <p className="text-sm font-semibold text-[#ffad66]">Gate 2 · Campus demo</p>
+        <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">What’s for lunch?</h2>
+        <p className="mt-2 text-sm text-[#e7ded8]">Browse the menu and try a pool. No sign-in needed.</p>
+        <DemoButton />
+      </div>
+      <CampusBuddies />
+    </section>
+  );
 }
 
 function SetupPrompt({ invalid }: { invalid: boolean }) {
@@ -180,6 +199,7 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
         <PreferenceSummary preferences={preferences} />
         <HomeSearch />
         <CravingEntry />
+        <PlanAhead />
         <HomeOrderBanner />
       </header>
 
@@ -396,5 +416,32 @@ function CravingEntry() {
       </span>
       <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
     </Link>
+  );
+}
+
+const PLAN_AHEAD = [
+  { href: "/zero-wait", label: "Zero-Wait", body: "Pick up between lectures", icon: Timer },
+  { href: "/routines", label: "Routines", body: "Repeat a meal time", icon: Repeat },
+  { href: "/dine-together", label: "DineTogether", body: "Eat with others on campus", icon: UtensilsCrossed },
+];
+
+function PlanAhead() {
+  return (
+    <nav aria-label="Plan ahead" className="mt-3 max-w-xl">
+      <ul className="grid grid-cols-3 gap-2">
+        {PLAN_AHEAD.map(({ href, label, body, icon: Icon }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              className="flex h-full min-h-11 flex-col gap-1 rounded-xl border border-border px-3 py-2.5 transition-colors hover:border-border-strong hover:bg-elevated"
+            >
+              <Icon aria-hidden="true" className="size-4 text-secondary" />
+              <span className="text-sm font-semibold">{label}</span>
+              <span className="text-xs leading-snug text-secondary">{body}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

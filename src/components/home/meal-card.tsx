@@ -24,6 +24,7 @@ export function MealCard({ meal: { item, restaurant }, dietaryPreference }: Prop
       <FoodVisual
         hints={[restaurant.name, ...restaurant.cuisines, item.name]}
         className="aspect-[16/10] rounded-2xl sm:aspect-[2/1]"
+        priority
       />
 
       <div className="mt-4 flex items-start justify-between gap-4">

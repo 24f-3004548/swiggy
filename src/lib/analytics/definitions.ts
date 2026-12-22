@@ -1,6 +1,9 @@
 import type { Metric, MetricKey } from "./types";
 
-/** Precise definitions shown with every metric. Computed in public.campus_analytics. */
+/**
+ * Precise definitions shown with every metric. Computed in public.campus_analytics,
+ * and for the operations metrics (issue #18) in public.operations_analytics.
+ */
 export const METRIC_DEFINITIONS: Record<MetricKey, Omit<Metric, "value">> = {
   completedPooledOrders: {
     kind: "observed",
@@ -62,5 +65,59 @@ export const METRIC_DEFINITIONS: Record<MetricKey, Omit<Metric, "value">> = {
     kind: "observed",
     unit: "percent",
     definition: "Checkouts opened in the period that were cancelled (deadline or everyone withdrew), as a share of finished checkouts.",
+  },
+  scheduledWindows: {
+    kind: "observed",
+    unit: "count",
+    definition:
+      "Scheduled collection windows that ended in the period and had at least one reservation that was not cancelled.",
+  },
+  scheduledPunctualityRate: {
+    kind: "observed",
+    unit: "percent",
+    definition:
+      "Scheduled collection windows that ended in the period with at least one non-cancelled reservation and no recorded delay, as a share of all such windows.",
+  },
+  reservationsCreated: {
+    kind: "observed",
+    unit: "count",
+    definition: "Scheduled collection reservations created in the period, including ones later cancelled.",
+  },
+  reservationCancellationRate: {
+    kind: "observed",
+    unit: "percent",
+    definition: "Reservations created in the period that have since been cancelled, as a share of all reservations created in the period.",
+  },
+  routineParticipants: {
+    kind: "observed",
+    unit: "students",
+    definition:
+      "Distinct students with at least one active routine right now. Not limited to the period. Hidden when fewer than 3.",
+  },
+  socialEventJoins: {
+    kind: "observed",
+    unit: "count",
+    definition:
+      "Participants who joined a Dine Together event before it started, for events that started in the period.",
+  },
+  operationalIssues: {
+    kind: "observed",
+    unit: "count",
+    definition: "Incidents opened in the period on any campus, whether raised by admins, ambassadors, hub staff or vendors.",
+  },
+  safetyReports: {
+    kind: "observed",
+    unit: "count",
+    definition: "Safety reports filed in the period about a person, a Dine Together event or a dining circle, whatever their review status.",
+  },
+  vendorDelayedWindows: {
+    kind: "observed",
+    unit: "count",
+    definition: "Scheduled collection windows that started in the period and have a recorded delay.",
+  },
+  checkoutFailures: {
+    kind: "observed",
+    unit: "count",
+    definition: "Checkouts opened in the period that were cancelled (deadline or everyone withdrew) instead of becoming orders.",
   },
 };

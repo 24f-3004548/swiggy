@@ -1,3 +1,4 @@
+import type { OpsRole, OpsScope } from "@/lib/operations/types";
 import type { MenuItem, Restaurant } from "@/lib/demo/fixture";
 import type { Preferences } from "@/lib/demo/preferences";
 import type { Quote } from "@/lib/pricing";
@@ -30,8 +31,15 @@ export type Session = {
   preferences: Preferences | null;
   /** Stable owner scope for private browser state. Never an authorization input. */
   userId?: string | null;
-  /** From app_metadata.role. Null when signed out or in demo mode. */
-  role?: "student" | "admin" | null;
+  /**
+   * Primary role for navigation: "admin" when held, else the first operator
+   * role, else "student". Null when signed out or in demo mode.
+   */
+  role?: OpsRole | null;
+  /** Every role the account holds, from server-controlled assignments. Empty when signed out. */
+  roles?: OpsRole[];
+  /** Campuses, hubs and restaurants the operator roles cover. Null for students and signed-out sessions. */
+  scope?: OpsScope | null;
 };
 
 /** Body of PUT /api/cart. Prices are never accepted from the client. */
@@ -71,6 +79,36 @@ export type ApiErrorCode =
   | "pickup_locked"
   | "pickup_not_ready"
   | "unknown_query"
+  // Zero-Wait (#8)
+  | "slot_full"
+  | "slot_expired"
+  | "already_reserved"
+  | "restaurant_unavailable"
+  | "unknown_reservation"
+  | "not_cancellable"
+  | "no_proposed_change"
+  // Routines (#9)
+  | "unknown_routine"
+  | "routine_limit"
+  | "invalid_schedule"
+  // Social, DineTogether, Circles (#10–#12)
+  | "social_disabled"
+  | "unknown_event"
+  | "event_full"
+  | "event_closed"
+  | "unknown_person"
+  | "cannot_block_self"
+  | "unknown_report_target"
+  | "unknown_report"
+  | "unknown_circle"
+  // Operations (#13–#15)
+  | "unknown_entity"
+  | "unknown_bag"
+  | "not_verified"
+  | "already_collected"
+  | "unknown_batch"
+  | "invalid_transition"
+  | "unknown_notification"
   | "internal_error";
 
 export type ApiError = { error: { code: ApiErrorCode; message: string } };

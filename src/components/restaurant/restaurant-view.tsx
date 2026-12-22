@@ -92,6 +92,8 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
           hints={[...restaurant.cuisines, restaurant.name]}
           size="lg"
           className="aspect-[2/1] rounded-2xl md:aspect-[4/3]"
+          alt={`Representative dish from ${restaurant.name}`}
+          priority
         />
         <header>
           <p className="flex items-center gap-2 text-sm text-secondary">
@@ -104,6 +106,12 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
             {available.length} of {items.length} {items.length === 1 ? "item" : "items"} available · Solo
             delivery estimated in your cart
           </p>
+          <Link
+            href={`/zero-wait?restaurant=${encodeURIComponent(restaurant.id)}&hub=${encodeURIComponent(hub.id)}`}
+            className="mt-3 inline-flex h-11 items-center text-[15px] font-medium underline underline-offset-4 hover:text-secondary"
+          >
+            Schedule pickup for a class break
+          </Link>
         </header>
       </div>
 
