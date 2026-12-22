@@ -4,6 +4,7 @@ import { MarketplaceError } from "@/lib/marketplace/errors";
 import { fetchPreferences } from "@/lib/marketplace/repository";
 import { RateLimiter } from "@/lib/food-guide/provider";
 import { fetchAccess } from "@/lib/operations/access";
+import { fetchProfileSummary } from "@/lib/profile/repository";
 import { clientAddress, takeLimit } from "@/lib/operations/rate-limit";
 
 // Per-instance fallback for sign-in attempts per address.
@@ -11,10 +12,10 @@ const signInLimiter = new RateLimiter(10, 60_000);
 import type { Session } from "@/lib/marketplace/types";
 
 const DEMO_SESSION: Session = {
-  mode: "demo", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null,
+  mode: "demo", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null, displayName: null,
 };
 const SIGNED_OUT: Session = {
-  mode: "account", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null,
+  mode: "account", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null, displayName: null,
 };
 const credentialsSchema = z.strictObject({
   email: z.email().max(254),
@@ -30,9 +31,10 @@ export async function GET() {
     const account = await getAccount();
     if (!account.configured) return json(DEMO_SESSION);
     if (!account.user) return json(SIGNED_OUT);
-    const [preferences, access] = await Promise.all([
+    const [preferences, access, profile] = await Promise.all([
       fetchPreferences(account.supabase, account.user.id),
       fetchAccess(account.supabase, account.user),
+      fetchProfileSummary(account.supabase, account.user.id),
     ]);
     const session: Session = {
       mode: "account",
@@ -40,6 +42,7 @@ export async function GET() {
       preferences,
       userId: account.user.id,
       ...access,
+      displayName: profile.displayName,
     };
     return json(session);
   });
@@ -81,11 +84,19 @@ export async function POST(request: Request) {
       throw new MarketplaceError("invalid_credentials", "That email and password do not match.");
     }
 
-    const [preferences, access] = await Promise.all([
+    const [preferences, access, profile] = await Promise.all([
       fetchPreferences(account.supabase, data.user.id),
       fetchAccess(account.supabase, data.user),
+      fetchProfileSummary(account.supabase, data.user.id),
     ]);
-    const session: Session = { mode: "account", signedIn: true, preferences, userId: data.user.id, ...access };
+    const session: Session = {
+      mode: "account",
+      signedIn: true,
+      preferences,
+      userId: data.user.id,
+      ...access,
+      displayName: profile.displayName,
+    };
     return json(session);
   });
 }

@@ -621,3 +621,134 @@ export function createDemoZeroWaitAdapter(scope: string): ZeroWaitAdapter {
     },
   };
 }
+
+// ---- Food Guide: demo window suggestions ------------------------------------
+
+export type DemoWindowState = "open" | "limited" | "full";
+
+export type DemoWindowSuggestion = {
+  slotId: string;
+  hubId: string;
+  restaurantId: string;
+  restaurantName: string;
+  /** Campus date (YYYY-MM-DD) and "HH:mm", for the /zero-wait prefill. */
+  date: string;
+  time: string;
+  startsAt: string;
+  endsAt: string;
+  estimatedArrival: { from: string; to: string };
+  state: DemoWindowState;
+  remaining: number;
+  simulated: true;
+};
+
+export type DemoWindowPlan = {
+  /** Up to `limit` bookable windows, nearest the desired time first. */
+  windows: DemoWindowSuggestion[];
+  /** The window at exactly the desired time, when it is full. */
+  full: DemoWindowSuggestion | null;
+  /** Restaurants not taking scheduled orders. */
+  unavailable: { restaurantId: string; restaurantName: string }[];
+  /** The viewer's own reservations at this hub that are running late. */
+  delayed: { reservationId: string; restaurantName: string; revisedFrom: string; revisedTo: string }[];
+  /** The campus "HH:mm" the windows were matched against. */
+  desiredTime: string;
+};
+
+function suggestion(store: DemoStore, k: SlotKey, now: number): DemoWindowSuggestion {
+  const slot = buildSlot(store, k, now);
+  return {
+    slotId: slot.id,
+    hubId: k.hubId,
+    restaurantId: k.restaurantId,
+    restaurantName: restaurantName(k.restaurantId),
+    date: k.date,
+    time: toHHmm(k.minutes),
+    startsAt: slot.startsAt,
+    endsAt: slot.endsAt,
+    estimatedArrival: slot.estimatedArrival,
+    state: slot.status === "limited" ? "limited" : slot.status === "full" || slot.status === "expired" ? "full" : "open",
+    remaining: slot.remaining,
+    simulated: true,
+  };
+}
+
+/**
+ * Read-only Zero-Wait windows for Food Guide in the browser demo, computed from
+ * the same simulation the /zero-wait page uses. Never reserves anything.
+ * `desiredTime` is a campus "HH:mm"; without one the next half hour is used.
+ */
+export function suggestDemoWindows({
+  scope,
+  hubId,
+  restaurantIds,
+  desiredTime,
+  now = Date.now(),
+  limit = 3,
+}: {
+  scope: string;
+  hubId: string;
+  restaurantIds: string[];
+  desiredTime: string | null;
+  now?: number;
+  limit?: number;
+}): DemoWindowPlan {
+  let store: DemoStore;
+  try {
+    const parsed = storeShape.safeParse(JSON.parse(window.localStorage.getItem(`${DEMO_ZERO_WAIT_PREFIX}${scope}`) ?? "null"));
+    store = parsed.success ? parsed.data : structuredClone(EMPTY_STORE);
+  } catch {
+    store = structuredClone(EMPTY_STORE);
+  }
+  const hub = findDemoHub(hubId)?.hub;
+  const nowMinutes = campusMinutes(now);
+  const fallback = Math.ceil((nowMinutes + 30) / SLOT_MINUTES) * SLOT_MINUTES;
+  const desired = parseHHmm(desiredTime) ?? Math.min(LAST_SLOT, Math.max(FIRST_SLOT, fallback));
+  // Round to the slot grid.
+  const target = Math.round(desired / SLOT_MINUTES) * SLOT_MINUTES;
+  const today = campusDate(now);
+  const leadCutoff = nowMinutes + LEAD_MINUTES;
+  const date = target > leadCutoff ? today : addDays(today, 1);
+
+  const plan: DemoWindowPlan = { windows: [], full: null, unavailable: [], delayed: [], desiredTime: toHHmm(target) };
+  if (!hub) return plan;
+
+  const unique = [...new Set(restaurantIds)];
+  const candidates: { s: DemoWindowSuggestion; distance: number }[] = [];
+  for (const restaurantId of unique) {
+    const restaurant = DEMO_RESTAURANTS.find((r) => r.id === restaurantId);
+    if (!restaurant || !restaurant.hubIds.includes(hubId)) continue;
+    if (UNAVAILABLE_RESTAURANTS.has(restaurantId)) {
+      plan.unavailable.push({ restaurantId, restaurantName: restaurant.name });
+      continue;
+    }
+    const exact = suggestion(store, { restaurantId, hubId, date, minutes: target }, now);
+    if (exact.state === "full" && !plan.full && target >= FIRST_SLOT && target <= LAST_SLOT) plan.full = exact;
+    let best: { s: DemoWindowSuggestion; distance: number } | null = null;
+    for (let m = FIRST_SLOT; m <= LAST_SLOT; m += SLOT_MINUTES) {
+      const s = suggestion(store, { restaurantId, hubId, date, minutes: m }, now);
+      const slot = buildSlot(store, { restaurantId, hubId, date, minutes: m }, now);
+      if (!bookable(slot)) continue;
+      // Prefer open windows over "few left" at the same distance.
+      const distance = Math.abs(m - target) * 2 + (s.state === "limited" ? 1 : 0);
+      if (!best || distance < best.distance) best = { s, distance };
+    }
+    if (best) candidates.push(best);
+  }
+  candidates.sort((a, b) => a.distance - b.distance);
+  plan.windows = candidates.slice(0, limit).map((c) => c.s);
+
+  for (const record of store.reservations) {
+    if (record.hubId !== hubId || record.cancelled) continue;
+    const reservation = toReservation(store, record, now);
+    if (reservation.status === "delayed" && reservation.delay) {
+      plan.delayed.push({
+        reservationId: record.id,
+        restaurantName: reservation.restaurant.name,
+        revisedFrom: reservation.delay.revisedArrival.from,
+        revisedTo: reservation.delay.revisedArrival.to,
+      });
+    }
+  }
+  return plan;
+}

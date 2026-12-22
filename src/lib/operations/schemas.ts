@@ -146,10 +146,16 @@ const flagIdSchema = z
     return publicIdSchema.safeParse(campusId).success && (FLAG_KEYS as readonly string[]).includes(key);
   });
 
+/** "<campusId>:<restaurantId>": a restaurant's service area on one campus. */
+const serviceAreaIdSchema = z.string().refine((value) => {
+  const [campusId, restaurantId, ...rest] = value.split(":");
+  return rest.length === 0 && publicIdSchema.safeParse(campusId).success && publicIdSchema.safeParse(restaurantId).success;
+});
+
 const ID_SCHEMAS: Record<AdminEntity, z.ZodType<string>> = {
   campuses: publicIdSchema,
   hubs: publicIdSchema,
-  restaurants: publicIdSchema,
+  restaurants: serviceAreaIdSchema,
   "fee-rules": uuidSchema,
   flags: flagIdSchema,
   capacity: uuidSchema,

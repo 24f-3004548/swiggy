@@ -37,7 +37,7 @@ export function GuideResultCard({ result, item, pool, onAction }: Props) {
   return (
     <article aria-labelledby={headingId} className="flex flex-col rounded-2xl border border-border p-4 sm:p-5">
       <div className="flex gap-4">
-        <FoodVisual hints={[result.category, ...restaurant.cuisines, result.name]} size="sm" className="size-20 shrink-0 rounded-xl" />
+        <FoodVisual id={result.itemId} hints={[result.category, ...restaurant.cuisines, result.name]} size="sm" className="size-20 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm text-secondary">{restaurant.name}</p>
           <h3 id={headingId} className="text-[17px] leading-snug font-semibold tracking-tight">

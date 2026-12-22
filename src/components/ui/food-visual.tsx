@@ -144,7 +144,7 @@ export function iconFor(...hints: string[]): LucideIcon {
   return ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? UtensilsCrossed;
 }
 
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "rail" | "md" | "lg";
 
 type Props = {
   hints: string[];
@@ -163,6 +163,8 @@ type Props = {
 
 const SIZES: Record<Size, string> = {
   sm: "96px",
+  /** Fixed-width rail tiles on Home (160–208 CSS px). */
+  rail: "(min-width: 640px) 208px, 160px",
   md: "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw",
   lg: "(min-width: 768px) 40vw, 100vw",
 };
@@ -171,7 +173,7 @@ export function FoodVisual({ hints, className = "", size = "md", id, alt, priori
   const slug = photoSlugFor(hints, id);
   const art = ART.find(([pattern]) => pattern.test(hints.join(" ")))?.[1];
   const sources = [
-    slug ? `/food/photos/${slug}${size === "sm" ? "-600" : ""}.webp` : undefined,
+    slug ? `/food/photos/${slug}${size === "sm" || size === "rail" ? "-600" : ""}.webp` : undefined,
     art,
   ].filter((src): src is string => Boolean(src));
   const informative = Boolean(alt);
@@ -195,7 +197,7 @@ export function FoodVisual({ hints, className = "", size = "md", id, alt, priori
 }
 
 function FallbackIcon({ hints, size }: { hints: string[]; size: Size }) {
-  const iconSize = size === "sm" ? "size-6" : size === "lg" ? "size-12" : "size-9";
+  const iconSize = size === "sm" || size === "rail" ? "size-6" : size === "lg" ? "size-12" : "size-9";
   return createElement(iconFor(...hints), { className: `${iconSize} text-muted`, strokeWidth: 1.25 });
 }
 

@@ -15,6 +15,11 @@
 --   vendor@quad.test     / quad-local-test   vendor, Midnight Biryani
 --   admin2@quad.test     / quad-local-test   admin, Quad North Campus
 --   staff2@quad.test     / quad-local-test   hub staff, North Gate
+--   student.tiss@quad.test     / quad-local-test   TISS Main Campus · Main Gate
+--   student.tissnew@quad.test  / quad-local-test   TISS New Campus · Hostel 5
+--   admin.tiss@quad.test       / quad-local-test   admin, both TISS campuses
+--   staff.tissmain@quad.test   / quad-local-test   hub staff, Main Campus · Main Gate only
+--   staff.tissnew@quad.test    / quad-local-test   hub staff, New Campus · Main Gate only
 --
 -- Roles come from quad_private.role_assignments, never from user metadata.
 
@@ -43,7 +48,12 @@ from (values
   ('c1000000-0000-4000-8000-0000000000c1'::uuid, 'staff@quad.test', 'Hub Staff'),
   ('e1000000-0000-4000-8000-0000000000e1'::uuid, 'vendor@quad.test', 'Restaurant Vendor'),
   ('ad000000-0000-4000-8000-0000000000a2'::uuid, 'admin2@quad.test', 'North Admin'),
-  ('c2000000-0000-4000-8000-0000000000c2'::uuid, 'staff2@quad.test', 'North Staff')
+  ('c2000000-0000-4000-8000-0000000000c2'::uuid, 'staff2@quad.test', 'North Staff'),
+  ('70000000-0000-4000-8000-000000000071'::uuid, 'student.tiss@quad.test', 'Tara Menon'),
+  ('70000000-0000-4000-8000-000000000072'::uuid, 'student.tissnew@quad.test', 'Kabir Rao'),
+  ('70000000-0000-4000-8000-0000000000ad'::uuid, 'admin.tiss@quad.test', 'TISS Admin'),
+  ('70000000-0000-4000-8000-0000000000c1'::uuid, 'staff.tissmain@quad.test', 'Main Gate Staff'),
+  ('70000000-0000-4000-8000-0000000000c2'::uuid, 'staff.tissnew@quad.test', 'New Gate Staff')
 ) as v (id, email, full_name)
 on conflict (id) do nothing;
 
@@ -67,8 +77,10 @@ from auth.users u
 where u.email like '%@quad.test'
 on conflict (provider_id, provider) do nothing;
 
-insert into public.user_preferences (user_id, campus_id, hub_id)
-values ('d0000000-0000-4000-8000-00000000000d', 'quad-north-campus', 'north-gate')
+insert into public.user_preferences (user_id, campus_id, hub_id) values
+  ('d0000000-0000-4000-8000-00000000000d', 'quad-north-campus', 'north-gate'),
+  ('70000000-0000-4000-8000-000000000071', 'tiss-main', 'tiss-main-gate'),
+  ('70000000-0000-4000-8000-000000000072', 'tiss-new', 'tiss-new-hostel-5')
 on conflict (user_id) do nothing;
 
 insert into quad_private.role_assignments (user_id, role, campus_id, hub_id, restaurant_id) values
@@ -78,5 +90,9 @@ insert into quad_private.role_assignments (user_id, role, campus_id, hub_id, res
   ('c1000000-0000-4000-8000-0000000000c1', 'staff', 'quad-demo-campus', 'gate-2', null),
   ('e1000000-0000-4000-8000-0000000000e1', 'vendor', 'quad-demo-campus', null, 'midnight-biryani'),
   ('ad000000-0000-4000-8000-0000000000a2', 'admin', 'quad-north-campus', null, null),
-  ('c2000000-0000-4000-8000-0000000000c2', 'staff', 'quad-north-campus', 'north-gate', null)
+  ('c2000000-0000-4000-8000-0000000000c2', 'staff', 'quad-north-campus', 'north-gate', null),
+  ('70000000-0000-4000-8000-0000000000ad', 'admin', 'tiss-main', null, null),
+  ('70000000-0000-4000-8000-0000000000ad', 'admin', 'tiss-new', null, null),
+  ('70000000-0000-4000-8000-0000000000c1', 'staff', 'tiss-main', 'tiss-main-gate', null),
+  ('70000000-0000-4000-8000-0000000000c2', 'staff', 'tiss-new', 'tiss-new-gate', null)
 on conflict do nothing;

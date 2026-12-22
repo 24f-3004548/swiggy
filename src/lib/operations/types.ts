@@ -84,12 +84,21 @@ export type HubRow = RowBase & {
   bagCapacity: number;
 };
 
+/**
+ * A restaurant's service area on one campus. `id` is "<campusId>:<restaurantId>".
+ * Admins edit status and prep time only for their own campuses; the menu
+ * belongs to the vendor (or the home campus admin).
+ */
 export type RestaurantRow = RowBase & {
+  restaurantId: string;
+  campusId: string;
   name: string;
   campusName: string;
   status: "live" | "paused" | "offboarded";
-  /** Typical preparation minutes, used for estimates only. */
+  /** Typical preparation minutes on this campus, used for estimates only. */
   prepMinutes: number;
+  /** True on the restaurant's home campus (where its menu identity lives). */
+  homeCampus: boolean;
 };
 
 /** One entry per participant count: 1, 2, 3 and 4+. */

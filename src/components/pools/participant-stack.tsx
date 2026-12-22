@@ -1,37 +1,41 @@
-import { UserRound } from "lucide-react";
+"use client";
 
-type Props = { participants: number; capacity: number; joined: boolean; size?: "sm" | "lg" };
+import { Avatar, characterFor } from "@/components/ui/avatar";
+import { useMyAvatar } from "@/components/use-my-avatar";
+
+type Props = { poolId: string; participants: number; capacity: number; joined: boolean; size?: "sm" | "lg" };
 
 /**
- * Anonymous seats: filled for members, outlined for open spots. The viewer's
- * seat is the only one marked. No names, initials or avatars of other students.
+ * Seats as illustrated characters, with open spots outlined. The viewer's seat
+ * shows their own character, ringed in orange. Other students stay anonymous:
+ * their characters come from the pool and seat number, never from an account,
+ * so nobody can be recognised across pools.
  */
-export function ParticipantStack({ participants, capacity, joined, size = "sm" }: Props) {
-  const seat = size === "lg" ? "size-11" : "size-6";
-  const icon = size === "lg" ? "size-5" : "size-3.5";
+export function ParticipantStack({ poolId, participants, capacity, joined, size = "sm" }: Props) {
+  const mine = useMyAvatar();
+  const px = size === "lg" ? 44 : 28;
   const filled = Math.min(participants, capacity);
   const label = `${participants} of ${capacity} spots filled${joined ? ", including you" : ""}`;
   return (
-    <ul aria-label={label} className={`flex flex-wrap ${size === "lg" ? "gap-2" : "gap-1"}`}>
+    <ul aria-label={label} className={`flex flex-wrap ${size === "lg" ? "gap-2" : "-space-x-1.5"}`}>
       {Array.from({ length: capacity }, (_, index) => {
         const taken = index < filled;
         // The viewer is shown as the last filled seat.
         const you = joined && index === filled - 1;
+        const character = you && mine !== null ? mine : characterFor(`${poolId}:${index}`);
         return (
           <li
             // Keyed by seat state so a newly taken seat animates in.
             key={`${index}-${taken ? (you ? "you" : "in") : "open"}`}
             aria-hidden="true"
-            className={`flex ${seat} items-center justify-center rounded-full ${
+            className={`flex items-center justify-center rounded-full ${
               taken
-                ? you
-                  ? "seat-in bg-brand text-white"
-                  : "seat-in bg-foreground text-background"
-                : "border border-dashed border-border-strong text-transparent"
+                ? `seat-in bg-background ring-2 ${you ? "ring-brand" : "ring-background"}`
+                : "border border-dashed border-border-strong bg-background"
             }`}
-            style={taken ? { animationDelay: `${Math.min(index, 6) * 30}ms` } : undefined}
+            style={{ width: px, height: px, ...(taken ? { animationDelay: `${Math.min(index, 6) * 30}ms` } : {}) }}
           >
-            {taken ? <UserRound className={icon} strokeWidth={2} /> : null}
+            {taken ? <Avatar index={character} size={px} /> : null}
           </li>
         );
       })}

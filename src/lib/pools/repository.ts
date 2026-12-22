@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { MarketplaceError } from "@/lib/marketplace/errors";
 import type { QuadSupabaseClient } from "@/lib/supabase/server";
+import type { FeeSchedule } from "@/lib/pricing";
+import { hubFeeSchedule } from "@/lib/pricing/campus-schedule";
 import { withFees } from "./rules";
 import type {
   PoolChange,
@@ -53,23 +55,25 @@ const rowSchema = z.object({
   joined: z.boolean(),
   version: z.number().int(),
   canJoin: z.boolean(),
+  simulated: z.boolean().optional(),
   checkoutStatus: z
     .enum(["AWAITING_CONFIRMATION", "AWAITING_PAYMENT", "CONFIRMED", "CANCELLED"])
     .nullable()
     .optional(),
 });
 
-function toPool(raw: unknown) {
-  const { canJoin, ...state } = rowSchema.parse(raw);
-  return withFees(state, canJoin);
+function toPool(raw: unknown, schedule?: FeeSchedule) {
+  const { canJoin, simulated, ...state } = rowSchema.parse(raw);
+  return { ...withFees(state, canJoin, schedule), simulated: simulated ?? false };
 }
 
 const responseSchema = z.object({ pool: z.unknown(), serverTime: z.string() });
 const listSchema = z.object({ pools: z.array(z.unknown()), serverTime: z.string() });
 
-function toResponse(data: unknown): PoolResponse {
+async function toResponse(supabase: QuadSupabaseClient, data: unknown): Promise<PoolResponse> {
   const parsed = responseSchema.parse(data);
-  return { pool: toPool(parsed.pool), serverTime: parsed.serverTime };
+  const hubId = rowSchema.parse(parsed.pool).hubId;
+  return { pool: toPool(parsed.pool, await hubFeeSchedule(supabase, hubId)), serverTime: parsed.serverTime };
 }
 
 export async function listPools(
@@ -79,13 +83,14 @@ export async function listPools(
   const { data, error } = await supabase.rpc("list_pools", { p_hub_id: hubId });
   if (error) fail(error, "list");
   const parsed = listSchema.parse(data);
-  return { pools: parsed.pools.map(toPool), serverTime: parsed.serverTime };
+  const schedule = await hubFeeSchedule(supabase, hubId);
+  return { pools: parsed.pools.map((pool) => toPool(pool, schedule)), serverTime: parsed.serverTime };
 }
 
 export async function getPool(supabase: QuadSupabaseClient, poolId: string): Promise<PoolResponse> {
   const { data, error } = await supabase.rpc("get_pool", { p_pool_id: poolId });
   if (error) fail(error, "get");
-  return toResponse(data);
+  return toResponse(supabase, data);
 }
 
 export async function createPool(
@@ -100,7 +105,7 @@ export async function createPool(
     p_request_id: create.requestId,
   });
   if (error) fail(error, "create");
-  return toResponse(data);
+  return toResponse(supabase, data);
 }
 
 export async function changeMembership(
@@ -115,7 +120,7 @@ export async function changeMembership(
     p_request_id: change.requestId,
   });
   if (error) fail(error, action);
-  return toResponse(data);
+  return toResponse(supabase, data);
 }
 
 const PULSE_WINDOW_MS = 6 * 60 * 60 * 1000;

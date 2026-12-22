@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/client/api";
 import type { OpsAdapter } from "@/lib/client/ops-api";
 import { MAX_ATTEMPTS, type Bag, type StaffHub } from "@/lib/client/ops-types";
 import { useInvalidation } from "@/components/use-invalidation";
+import { hubLabelById } from "@/lib/client/campus";
 
 const POLL_MS = 20_000;
 const PATH = "/staff";
@@ -115,7 +116,7 @@ function HubBags({ adapter, hub, sourceKey, simulated }: { adapter: OpsAdapter; 
     <section aria-labelledby={`${id}-hub`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={`${id}-hub`} className="text-xl font-semibold tracking-tight">
-          {hub.name}
+          {hubLabelById(hub.id)}
         </h2>
         <button type="button" onClick={reload} className={buttonClass.secondary}>
           <RefreshCw aria-hidden="true" className={`size-4 ${load.refreshing ? "motion-safe:animate-spin" : ""}`} />
@@ -142,7 +143,7 @@ function HubBags({ adapter, hub, sourceKey, simulated }: { adapter: OpsAdapter; 
             aria-controls={`${id}-panel-${t.id}`}
             onClick={() => setTab(t.id)}
             className={`h-11 rounded-lg px-4 text-[15px] font-medium ${
-              tab === t.id ? "bg-background text-foreground shadow-sm" : "text-secondary hover:text-foreground"
+              tab === t.id ? "bg-raised text-foreground shadow-sm" : "text-secondary hover:text-foreground"
             }`}
           >
             {t.label} ({t.count})

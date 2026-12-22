@@ -1,5 +1,6 @@
 "use client";
 
+import { hubLabelById } from "@/lib/client/campus";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
@@ -61,7 +62,7 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
     return (
       <StatePanel
         headingLevel={1}
-        title={`This restaurant isn't available at ${hub.name}`}
+        title={`This restaurant isn't available at ${hubLabelById(hub.id)}`}
         body="It may not deliver to this pickup hub. Browse what's nearby instead."
         action={{ label: "Explore food", href: "/explore" }}
         secondary={{ label: "Change pickup hub", href: "/onboarding" }}
@@ -97,7 +98,7 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
         />
         <header>
           <p className="flex items-center gap-2 text-sm text-secondary">
-            Pickup at {hub.name}
+            Pickup at {hubLabelById(hub.id)}
             <DemoBadge />
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{restaurant.name}</h1>

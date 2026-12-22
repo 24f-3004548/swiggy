@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { CalendarClock, ChevronRight, MapPin, Repeat } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
+import { hubLabel, hubLabelById } from "@/lib/client/campus";
+import { Mascot } from "@/components/mascots/mascot";
 import { PriceBreakdown } from "@/components/cart/price-breakdown";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { RequireHub } from "@/components/marketplace/require-hub";
@@ -76,6 +78,7 @@ function ZeroWait({ campus, currentHub }: { campus: Campus; currentHub: Hub }) {
   const owned = useZeroWaitAdapter();
   const now = useNow(30_000);
   const params = useSearchParams();
+  const reservations = useReservations();
 
   const header = (
     <header className="max-w-2xl">
@@ -90,7 +93,8 @@ function ZeroWait({ campus, currentHub }: { campus: Campus; currentHub: Hub }) {
     </header>
   );
 
-  if (!owned || now === null) {
+  // Hold one skeleton until upcoming pickups resolve, so the planner doesn't jump when that section collapses.
+  if (!owned || now === null || reservations.loading) {
     return (
       <div className="space-y-8">
         {header}
@@ -102,7 +106,7 @@ function ZeroWait({ campus, currentHub }: { campus: Campus; currentHub: Hub }) {
   return (
     <div className="space-y-10">
       {header}
-      <UpcomingReservations />
+      <UpcomingReservations list={reservations} />
       <Planner
         key={owned.scope}
         campus={campus}
@@ -138,8 +142,7 @@ export function useReservations() {
 
 const ACTIVE = new Set(["reserved", "preparing", "delayed", "ready"]);
 
-function UpcomingReservations() {
-  const list = useReservations();
+function UpcomingReservations({ list }: { list: ReturnType<typeof useReservations> }) {
   const active = (list.data ?? []).filter((r) => ACTIVE.has(r.status));
 
   if (list.loading) {
@@ -199,7 +202,7 @@ function UpcomingReservations() {
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{r.restaurant.name}</span>
                 <span className="block text-sm text-secondary">
-                  {formatCampusDay(campusDate(Date.parse(r.slot.startsAt)))} · {slotWindow(r.slot)} · {r.hub.name}
+                  {formatCampusDay(campusDate(Date.parse(r.slot.startsAt)))} · {slotWindow(r.slot)} · {hubLabelById(r.hub.id)}
                 </span>
                 <ReservationStatusTag status={r.status} />
               </span>
@@ -407,9 +410,9 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
         <p role="status" className="flex max-w-3xl items-start gap-2 rounded-xl bg-elevated px-4 py-3 text-[15px]">
           <Repeat aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-secondary" />
           <span>
-            Filled in from your routine
+            {prefill.restaurant && prefillTime !== null ? "Filled in from your routine" : "Filled in from your link"}
             {restaurant ? `: ${restaurant.name}` : ""}
-            {prefillHub ? ` at ${prefillHub.name}` : ""}
+            {prefillHub ? ` at ${hubLabel(campus, prefillHub)}` : ""}
             {prefillTime !== null ? `, around ${formatMinutes(prefillTime)}` : ""}. Check the details, then choose a window.
             Nothing is reserved until you confirm.
           </span>
@@ -445,7 +448,7 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
             <p className="text-sm text-secondary">Campus time, {CAMPUS_TIME_LABEL}</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {BREAKS.map((b) => (
-                <label key={b.id} className="option-card relative flex min-h-11 cursor-pointer flex-col justify-center rounded-xl border border-border px-4 py-2 has-[:checked]:border-foreground has-[:checked]:bg-elevated">
+                <label key={b.id} className="option-card relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-4 py-2 has-[:checked]:border-foreground has-[:checked]:bg-elevated">
                   <input
                     type="radio"
                     name={`${id}-break`}
@@ -456,9 +459,15 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
                     }}
                     className="absolute inset-0 cursor-pointer opacity-0"
                   />
-                  <span className="font-medium">{b.label}</span>
-                  <span className="text-sm text-secondary tabular-nums">
-                    {formatMinutes(b.start)}–{formatMinutes(b.end)}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium">{b.label}</span>
+                    <span className="text-sm text-secondary tabular-nums">
+                      {formatMinutes(b.start)}–{formatMinutes(b.end)}
+                    </span>
+                  </span>
+                  {/* Box reserved on every option so choosing a break never shifts the grid. */}
+                  <span aria-hidden="true" className="pointer-events-none size-10 shrink-0">
+                    {breakChoice.id === b.id ? <Mascot character="bun" mood="idle" size={40} /> : null}
                   </span>
                 </label>
               ))}
@@ -541,7 +550,7 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
                   <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-secondary" />
                   <span>
                     <span className="block font-medium">
-                      {h.name}
+                      {hubLabel(campus, h)}
                       {h.id === currentHub.id ? <span className="font-normal text-secondary"> · your hub</span> : null}
                     </span>
                     <span className="block text-sm text-secondary">
@@ -564,7 +573,7 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
               <DemoBadge label="Simulated capacity" />
             </div>
             <p className="mt-1 text-sm text-secondary">
-              {restaurant?.name} to {hub.name}. Arrival times are estimates, not guarantees.
+              {restaurant?.name} to {hubLabel(campus, hub)}. Arrival times are estimates, not guarantees.
             </p>
 
             {conflict ? (
@@ -594,10 +603,12 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
               </div>
             ) : null}
 
-            <div className="mt-4">
+            {/* Reserve the usual list height so the order card below doesn't jump when windows arrive. */}
+            <div className="mt-4 min-h-[36rem]">
               {slots.loading ? (
                 <div className="space-y-2 motion-safe:animate-pulse">
-                  {Array.from({ length: 4 }, (_, i) => (
+                  <div className="h-6 w-32 rounded bg-surface" />
+                  {Array.from({ length: 7 }, (_, i) => (
                     <div key={i} className="h-16 rounded-xl bg-surface" />
                   ))}
                 </div>
@@ -715,7 +726,7 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
               </p>
             ) : (
               <p className="text-sm text-secondary">
-                {slotWindow(selected!)} at {hub.name}. You&apos;ll review it before anything is reserved.
+                {slotWindow(selected!)} at {hubLabel(campus, hub)}. You&apos;ll review it before anything is reserved.
               </p>
             )}
           </div>
@@ -745,7 +756,7 @@ function Planner({ campus, currentHub, now, prefill }: { campus: Campus; current
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-secondary">Hub</dt>
-            <dd>{confirming?.hub.name}</dd>
+            <dd>{confirming ? hubLabel(campus, confirming.hub) : null}</dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-secondary">From</dt>
@@ -869,7 +880,7 @@ function SlotsError({
     const served = campus.hubs.filter((h) => h.id !== hub.id && restaurant?.hubIds.includes(h.id));
     return (
       <section className="max-w-xl rounded-2xl border border-border p-6">
-        <h4 className="text-lg font-semibold tracking-tight">Not delivered to {hub.name}</h4>
+        <h4 className="text-lg font-semibold tracking-tight">Not delivered to {hubLabelById(hub.id)}</h4>
         <p className="mt-2 text-[15px] text-secondary">{error.message} Your hub stays as chosen until you pick another.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {served.map((h) => (

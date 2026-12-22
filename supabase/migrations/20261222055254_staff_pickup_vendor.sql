@@ -41,6 +41,21 @@ alter table public.orders
     check (vendor_status in ('new', 'accepted', 'preparing', 'ready_for_dispatch')),
   add column vendor_version integer not null default 1 check (vendor_version > 0);
 
+-- Simulated refunds for items removed after payment (see vendor_mark_unavailable).
+create table public.order_adjustments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders (id) on delete cascade,
+  participant_id uuid not null references public.checkout_participants (id) on delete cascade,
+  item_id public.public_id not null references public.menu_items (id),
+  item_name text not null,
+  refund_paise bigint not null check (refund_paise >= 0),
+  created_at timestamptz not null default now(),
+  acknowledged_at timestamptz,
+  unique (order_id, participant_id, item_id)
+);
+
+create index order_adjustments_participant_idx on public.order_adjustments (participant_id);
+
 create function quad_private.bag_code(p_bag public.order_bags)
 returns text
 language sql
@@ -222,19 +237,7 @@ $$;
 -- Post-payment item removal (simulated refunds)
 -- ---------------------------------------------------------------------------
 
-create table public.order_adjustments (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders (id) on delete cascade,
-  participant_id uuid not null references public.checkout_participants (id) on delete cascade,
-  item_id public.public_id not null references public.menu_items (id),
-  item_name text not null,
-  refund_paise bigint not null check (refund_paise >= 0),
-  created_at timestamptz not null default now(),
-  acknowledged_at timestamptz,
-  unique (order_id, participant_id, item_id)
-);
 
-create index order_adjustments_participant_idx on public.order_adjustments (participant_id);
 
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check

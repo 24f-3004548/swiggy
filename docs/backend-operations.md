@@ -39,7 +39,8 @@ All variables are optional; see `.env.example`.
 | `RATE_LIMIT_SECRET` | Server | ≥32 random characters. Signed-out callers are rate limited by an HMAC of their address with this secret. Without it, signed-out limits are per instance. |
 | `FOOD_GUIDE_RATE_LIMIT_PER_MINUTE` | Server | Food Guide searches per minute per caller (1–1000, default 20). |
 | `SARVAM_API_KEY` | Server | Language understanding in Food Guide. |
-| `SWIGGY_MCP_URL`, `SWIGGY_MCP_TOKEN` | Server | Read-only Swiggy MCP listings. The token is a per-user OAuth access token. |
+| `SWIGGY_TOKEN_KEY` | Server | Base64 of 32 bytes. Encrypts each student's Swiggy tokens; without it Swiggy discovery reports `unavailable`. |
+| `SWIGGY_MCP_URL`, `SWIGGY_CLIENT_ID`, `QUAD_PUBLIC_ORIGIN` | Server | Swiggy server (default production food server), optional issued client id, public origin for the OAuth redirect. See [docs/swiggy-mcp-setup.md](swiggy-mcp-setup.md). |
 | `FOOD_GUIDE_FORCE_PROVIDER_FAILURE` | Tests only | `1` forces provider failure paths. |
 
 ## Roles
@@ -55,7 +56,16 @@ read or write. `user_metadata` is never consulted; `app_metadata.role = admin`
 | Moderator | Campus | Read and resolve confidential reports on their campus; hide events or circles; restrict a person from discovery. |
 | Ambassador | Campus | Onboarding tasks, hub feedback, escalations, suppressed campus metrics. No configuration. |
 | Hub staff | Hub | Queue for their hub (including alternate-hub bags), verify codes, recover locked bags, hand over bags. |
-| Vendor | Restaurant | Menu availability, consolidated batches, preparation status, unavailable items, demand. |
+| Vendor | Restaurant service area | Menu availability, consolidated batches, preparation status, unavailable items, demand, window delays. |
+
+Restaurants have one identity and explicit service areas (`restaurant_campuses`).
+A campus admin pauses or tunes a restaurant only on their own campus and
+delays only their campus's windows; the shared menu belongs to the vendor or
+the restaurant's home-campus admin.
+
+Profiles (`GET/PATCH /api/profile`) hold display name, avatar, language, theme
+and notification toggles. They have no role field; display names that imitate
+a role or organisation are rejected in the API and the database.
 
 Assign roles with SQL as `postgres` (there is deliberately no API for it):
 
@@ -83,8 +93,14 @@ revoked from `public` and `anon`.
 | `…_staff_pickup_vendor` | Drops stored pickup codes; staff verification; vendor batches; post-payment item removal with simulated refunds. |
 | `…_campus_administration` | Admin and ambassador functions; operations analytics. |
 | `…_realtime_reliability` | Realtime signals and topic policy, maintenance job, shared rate limits. |
+| `…_tiss_campus_model` | Institutions; campus reference locations with sources; proposed hubs; restaurants serving several campuses; `pools.simulated`; campus fee rules in new quotes; vendor delay fields. |
+| `…_swiggy_connections` | Encrypted per-student Swiggy tokens and cached client registrations. |
+| `…_tiss_demo_scenario` | Display-only demo pools and their refresh; `dinner` preset; `outdoor` venues. |
+| `…_student_profiles` | Owner-only profile (display name, avatar, language, theme, notification toggles); partial updates with version conflicts; inbox honours toggles. |
+| `…_restaurant_service_areas` | `restaurant_campuses` (per-campus status and prep time); vendors assigned per service area; windows carry the hub's campus (existing rows corrected); campus admins manage only their service areas and windows. |
+| `…_fee_rule_scheduling` | Several active rules per campus; the latest effective one applies, so future-dated rules do not displace the current one early. |
 
-Seeds: `supabase/seed.sql` (generated catalog), `supabase/seeds/campus-operations.sql`
+Seeds: `supabase/seed.sql` (generated catalog, including TISS campuses and hubs), `supabase/seeds/tiss-scenario.sql` (TISS venues, meals, circles, demo pools), `supabase/seeds/campus-operations.sql`
 (second campus, capacity, flags, fee rule, venues, meals, circles; safe to re-run
 to refresh meal times) and `supabase/seeds/local-test-users.sql` (local test
 accounts and role assignments; local only).
@@ -113,7 +129,7 @@ Transitions and who performs them:
 
 | Transition | Required timing | Performed by |
 | --- | --- | --- |
-| Pool closes (lock or expire) | At `closes_at` | `run_maintenance` every minute; also lazily on pool reads and writes. |
+| Pool closes (lock or expire) | At `closes_at` | `run_maintenance` every minute; also lazily on pool reads and writes. Demo pools expire instead of locking and are topped up by the same job. |
 | Checkout deadline (cancel unpaid, place paid) | At `confirm_deadline` | `run_maintenance`; also lazily on checkout reads and writes. |
 | Order progress, reservation status | Display only | Computed from timestamps on read; no background work needed. |
 | Routine reminders | Before each occurrence | `run_maintenance` (all students) and lazily when a student opens notifications. |
@@ -194,9 +210,17 @@ a bounded local limit, never unlimited).
 
 - Capacity, rider availability, preparation times, delays and payments are
   simulated and labelled as such.
-- Fee rules are stored, validated and audited, but quotes still use the
-  illustrative schedule in `src/lib/pricing`; activating a rule does not yet
-  change prices.
+- Fee rules apply to new quotes on the rule's campus once active and
+  effective: the active rule with the latest effective time that has passed
+  (`quad_private.applicable_fee_rule`). Cart, pool, Food Guide, reservation and
+  checkout quotes all read the same schedule (`public.fee_schedule`).
+  Confirmed quotes and reservations are snapshots and never change. Without an
+  active rule the illustrative default applies. The savings metric still
+  measures against the illustrative ₹40 solo fee.
+- Demo pools (`simulated = true`) are display-only: they cannot be joined and
+  expire instead of locking, so simulated participants never affect real fees.
+- Swiggy discovery needs each student's own Swiggy sign-in; live behaviour is
+  not yet verified end to end (see docs/swiggy-mcp-setup.md).
 - Capacity is modelled per restaurant-hub window, not shared across hubs.
 - Notifications are in-app only; no SMS, email or push provider is connected.
 - Platform analytics (`campus_analytics`, `operations_analytics`) are for

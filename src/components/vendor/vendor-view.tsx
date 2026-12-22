@@ -9,9 +9,10 @@ import { useRequestIds } from "@/components/ops/use-ops";
 import { StatePanel } from "@/components/ui/state-panel";
 import { ApiError } from "@/lib/client/api";
 import type { OpsAdapter } from "@/lib/client/ops-api";
-import type { BatchStatus, VendorBatch, VendorMenuItem } from "@/lib/client/ops-types";
+import type { BatchStatus, VendorBatch, VendorDemand, VendorMenuItem } from "@/lib/client/ops-types";
 import { formatRupees } from "@/lib/demo/format";
 import { useInvalidation } from "@/components/use-invalidation";
+import { DelayDialog } from "@/components/admin/delay-dialog";
 
 const PATH = "/vendor";
 
@@ -40,7 +41,10 @@ function VendorBody({ adapter, sourceKey }: { adapter: OpsAdapter; sourceKey: st
   const key = `${sourceKey}:${rid ?? "default"}`;
   return (
     <div className="space-y-10">
-      <Overview adapter={adapter} rid={rid} sourceKey={key} token={revision} onRestaurant={setRid} />
+      {/* Reserved footprints (overview, queue) keep later sections still while each panel loads. */}
+      <div className="min-h-[12.5rem]">
+        <Overview adapter={adapter} rid={rid} sourceKey={key} token={revision} onRestaurant={setRid} />
+      </div>
       <div key={key} className="space-y-10">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <PrepQueue
@@ -84,6 +88,21 @@ function Skeleton({ label, rows = 3 }: { label: string; rows?: number }) {
   );
 }
 
+/** Same footprint as the loaded overview: heading, three stat cards and one alert. */
+function OverviewSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading overview" className="motion-safe:animate-pulse">
+      <div className="h-7 w-48 rounded-lg bg-surface" />
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="h-[5.5rem] rounded-2xl bg-surface" />
+        ))}
+      </div>
+      <div className="mt-3 h-11 rounded-xl bg-surface" />
+    </div>
+  );
+}
+
 function Overview({
   adapter,
   rid,
@@ -98,7 +117,7 @@ function Overview({
   onRestaurant: (id: string) => void;
 }) {
   const { load, reload } = useLoad(`overview:${sourceKey}`, () => adapter.vendor.overview(rid), token);
-  if (load.status === "loading") return <Skeleton label="Loading overview" rows={1} />;
+  if (load.status === "loading") return <OverviewSkeleton />;
   if (load.status === "error") return <LoadFailure error={load.error} path={PATH} onRetry={reload} what="your overview" />;
   const o = load.data;
   const stats = [
@@ -255,8 +274,12 @@ function PrepQueue({ adapter, rid, sourceKey, onChanged }: { adapter: OpsAdapter
       <p role="status" aria-live="polite" className="text-[15px] text-success empty:hidden">
         {announce}
       </p>
+      <div className="min-h-[36rem]">
       {load.status === "loading" ? (
-        <Skeleton label="Loading batches" />
+        <div aria-busy="true" aria-label="Loading batches" className="space-y-3 motion-safe:animate-pulse">
+          <div className="h-72 rounded-2xl bg-surface" />
+          <div className="h-72 rounded-2xl bg-surface" />
+        </div>
       ) : load.status === "error" ? (
         <LoadFailure error={load.error} path={PATH} onRetry={reload} what="batches" />
       ) : load.data.batches.length === 0 ? (
@@ -345,6 +368,7 @@ function PrepQueue({ adapter, rid, sourceKey, onChanged }: { adapter: OpsAdapter
           })}
         </ul>
       )}
+      </div>
       <ConfirmDialog
         open={unavailable !== null}
         title={`Mark ${unavailable?.name ?? "item"} unavailable?`}
@@ -464,6 +488,8 @@ function MenuAvailability({
 function Demand({ adapter, rid, sourceKey, token }: { adapter: OpsAdapter; rid: string | null; sourceKey: string; token: number }) {
   const { load, reload } = useLoad(`demand:${sourceKey}`, () => adapter.vendor.demand(rid), token);
   const show = (n: number | null) => (n === null ? "Fewer than 3" : String(n));
+  const [delaying, setDelaying] = useState<VendorDemand["windows"][number] | null>(null);
+  const [announce, setAnnounce] = useState("");
   return (
     <Section id="vendor-demand" title="Upcoming demand">
       {load.status === "loading" ? (
@@ -494,6 +520,9 @@ function Demand({ adapter, rid, sourceKey, token }: { adapter: OpsAdapter; rid: 
                       <th scope="col" className="py-1 font-medium">Hub</th>
                       <th scope="col" className="py-1 text-right font-medium">Reserved</th>
                       <th scope="col" className="py-1 text-right font-medium">Prep (est.)</th>
+                      <th scope="col" className="py-1 text-right font-medium">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -502,7 +531,20 @@ function Demand({ adapter, rid, sourceKey, token }: { adapter: OpsAdapter; rid: 
                         <th scope="row" className="py-1.5 font-normal">{w.window}</th>
                         <td className="py-1.5">{w.hubName}</td>
                         <td className="py-1.5 text-right">{show(w.reservedOrders)}</td>
-                        <td className="py-1.5 text-right">{w.estimatedPrepMinutes} min</td>
+                        <td className="py-1.5 text-right">
+                          {w.estimatedPrepMinutes} min
+                          {w.delayMinutes > 0 ? <span className="block text-sm text-warning">Delayed +{w.delayMinutes} min</span> : null}
+                        </td>
+                        <td className="py-1.5 pl-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setDelaying(w)}
+                            aria-label={`Report delay for ${w.window} at ${w.hubName}`}
+                            className="inline-flex h-11 items-center rounded-lg px-2 text-sm font-medium underline underline-offset-4 hover:text-secondary"
+                          >
+                            Report delay
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -510,6 +552,21 @@ function Demand({ adapter, rid, sourceKey, token }: { adapter: OpsAdapter; rid: 
               </div>
             )}
           </div>
+          {delaying ? (
+            <DelayDialog
+              adapter={adapter}
+              row={{ id: delaying.capacityRowId, version: delaying.version, window: delaying.window, hubName: delaying.hubName, restaurantName: "Your restaurant" }}
+              onClose={() => setDelaying(null)}
+              onSaved={(row) => {
+                setDelaying(null);
+                setAnnounce(`Delay of ${row.delayMinutes} minutes reported for ${row.window}. Students will be offered alternatives.`);
+                reload();
+              }}
+            />
+          ) : null}
+          <p aria-live="polite" className="sr-only">
+            {announce}
+          </p>
           <div className="rounded-2xl border border-border p-4 lg:col-span-3">
             <h3 className="font-semibold">Pooled demand by hub</h3>
             <ul className="mt-2 grid gap-2 sm:grid-cols-2">

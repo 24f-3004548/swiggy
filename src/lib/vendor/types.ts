@@ -59,7 +59,22 @@ export type BatchUnavailable = { itemId: string; version: number; requestId: str
 export type VendorDemand = {
   generatedAt: string;
   suppressedBelow: number;
-  windows: { id: string; window: string; hubName: string; reservedOrders: number | null; estimatedPrepMinutes: number }[];
+  /**
+   * Windows starting in the next 3 hours, plus any reserved window in the next 24 hours.
+   * Report a delay with POST /api/admin/capacity/:capacityRowId/delay {minutes, reason, version, requestId}.
+   */
+  windows: {
+    id: string;
+    /** The capacity row (service window) id for delay reports. */
+    capacityRowId: string;
+    /** Optimistic version to send with a delay report. */
+    version: number;
+    delayMinutes: number;
+    window: string;
+    hubName: string;
+    reservedOrders: number | null;
+    estimatedPrepMinutes: number;
+  }[];
   pooled: { hubName: string; openPools: number | null; pooledItems: number | null }[];
   /** An estimate from typical prep times, not a commitment. */
   workload: { estimatedMinutes: number; basis: string };

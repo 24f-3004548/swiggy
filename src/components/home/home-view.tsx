@@ -1,33 +1,54 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Compass, Repeat, Search, Timer, TriangleAlert, UtensilsCrossed } from "lucide-react";
-import { DemoButton } from "@/components/session/demo-button";
-import { CampusBuddies } from "./campus-buddies";
+import { ArrowRight, ChevronDown, MapPin, Search, TriangleAlert } from "lucide-react";
+import { QuickDemoEntry } from "@/components/onboarding/quick-demo-entry";
+import { CampusArt } from "@/components/onboarding/campus-illustrations";
 import { DemoBadge } from "@/components/demo-badge";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { HomeOrderBanner } from "@/components/orders/home-order-banner";
 import { HomePools } from "@/components/pools/pool-opportunities";
+import { usePools } from "@/components/pools/pools-provider";
+import { useNow } from "@/components/pools/use-now";
+import { usePoolMatches } from "@/components/pools/use-pool-matches";
 import { RestaurantCard } from "@/components/marketplace/restaurant-card";
 import { useSession } from "@/components/session/session-provider";
 import { StatePanel } from "@/components/ui/state-panel";
 import { usePreferences } from "@/components/use-preferences";
 import { soloEstimate } from "@/lib/client/cart";
+import { campusShortName, hubLabel } from "@/lib/client/campus";
 import {
-  DEMO_CAMPUS,
+  DEMO_CAMPUSES,
   GATE_2_SAMPLE_CHARGES,
   findCampus,
   findHub,
   findRestaurant,
   getHubContent,
+  type Campus,
   type Hub,
 } from "@/lib/demo/fixture";
+import { getDemoCatalog } from "@/lib/marketplace/demo-catalog";
 import { formatRupees } from "@/lib/demo/format";
 import { DIETARY_OPTIONS, type Preferences } from "@/lib/demo/preferences";
 import { quoteStudent } from "@/lib/pricing";
 import { HomeSkeleton } from "./home-skeleton";
+import {
+  BrowseSkeleton,
+  BudgetList,
+  CategoryRail,
+  HeroRail,
+  campusHour,
+  DishTile,
+  LateNightTitle,
+  LunchSuggestion,
+  PoolsSkeleton,
+  Rail,
+  UNDER_BUDGET_PAISE,
+  homeRails,
+  isLateNight,
+} from "./home-rails";
 import { MealCard } from "./meal-card";
 import { PoolPreview } from "./pool-preview";
 
@@ -45,10 +66,12 @@ function previewQuotes(participants: number) {
   }
 }
 
-type SetHub = (hubId: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+type SaveResult = Promise<{ ok: true } | { ok: false; message: string }>;
+type SetHub = (hubId: string) => SaveResult;
+type Save = (preferences: Preferences) => SaveResult;
 
 export function HomeView() {
-  const { state, setHub } = usePreferences();
+  const { state, mode, setHub, save } = usePreferences();
   const { retry } = useSession();
 
   if (state.status === "loading") {
@@ -59,54 +82,49 @@ export function HomeView() {
     );
   }
   if (state.status === "session-error") {
+    // Quick Demo needs no session service, so it stays the way in.
     return (
       <div className={PAGE}>
-        <StatePanel
-          tone="error"
-          headingLevel={1}
-          title="Couldn't load your session"
-          body={state.message}
-          action={{ label: "Try again", onClick: retry }}
-        />
-        <DemoButton />
-      </div>
-    );
-  }
-  if (state.status === "signed-out") {
-    return (
-      <div className={PAGE}>
-        <DemoWelcome />
-        <StatePanel
-          headingLevel={1}
-          title="Sign in to see food at your campus"
-          body="Your campus, hub and cart are saved to your account."
-          action={{ label: "Sign in", href: "/login" }}
+        <QuickDemoEntry
+          notice={
+            <div role="alert" className="max-w-md rounded-xl border border-border-strong bg-elevated p-4 text-[15px]">
+              <p className="font-medium">Couldn&apos;t load your session.</p>
+              <p className="mt-1 text-secondary">{state.message || "The account service isn't responding."} Quick Demo still works.</p>
+              <button
+                type="button"
+                onClick={retry}
+                className="mt-3 inline-flex h-11 items-center rounded-xl border border-border-strong px-4 text-[15px] font-semibold hover:border-foreground"
+              >
+                Try again
+              </button>
+            </div>
+          }
         />
       </div>
     );
   }
-  if (state.status !== "ready") {
+  if (state.status === "ready") return <ReadyHome preferences={state.preferences} setHub={setHub} save={save} />;
+  // A signed-in account without a campus sets one up; everyone else can start the demo.
+  if (mode === "account") {
     return (
       <div className={PAGE}>
-        <DemoWelcome />
         <SetupPrompt invalid={state.status === "invalid"} />
       </div>
     );
   }
-  return <ReadyHome preferences={state.preferences} setHub={setHub} />;
-}
-
-function DemoWelcome() {
   return (
-    <section className="mb-7 flex flex-wrap-reverse items-center justify-between gap-1 overflow-hidden rounded-3xl bg-[#211c19] px-6 py-5 text-white sm:px-9">
-      <div>
-        <p className="text-sm font-semibold text-[#ffad66]">Gate 2 · Campus demo</p>
-        <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">What’s for lunch?</h2>
-        <p className="mt-2 text-sm text-[#e7ded8]">Browse the menu and try a pool. No sign-in needed.</p>
-        <DemoButton />
-      </div>
-      <CampusBuddies />
-    </section>
+    <div className={PAGE}>
+      <QuickDemoEntry
+        notice={
+          state.status === "invalid" ? (
+            <p role="alert" className="flex max-w-md gap-2 text-[15px] text-secondary">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+              We couldn&apos;t read your saved campus settings on this device. Start the demo or set up your campus again.
+            </p>
+          ) : null
+        }
+      />
+    </div>
   );
 }
 
@@ -139,33 +157,56 @@ function SetupPrompt({ invalid }: { invalid: boolean }) {
   );
 }
 
-type ReadyProps = { preferences: Preferences; setHub: SetHub };
+type ReadyProps = { preferences: Preferences; setHub: SetHub; save: Save };
 
-function ReadyHome({ preferences, setHub }: ReadyProps) {
+/** A hub with demo restaurants, preferring the viewer's campus. */
+function browsableAlternative(campus: Campus, hubId: string): { campus: Campus; hub: Hub } | null {
+  const ordered = [campus, ...DEMO_CAMPUSES.filter((c) => c.id !== campus.id)];
+  for (const candidateCampus of ordered) {
+    for (const hub of candidateCampus.hubs) {
+      if (hub.id !== hubId && (getDemoCatalog(hub.id)?.restaurants.length ?? 0) > 0) {
+        return { campus: candidateCampus, hub };
+      }
+    }
+  }
+  return null;
+}
+
+function ReadyHome({ preferences, setHub, save }: ReadyProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [shownHubId, setShownHubId] = useState(preferences.hubId);
+  const now = useNow(60_000);
 
   const campus = findCampus(preferences.campusId);
   const hub = findHub(preferences.campusId, preferences.hubId);
+  const hubText = campus && hub ? hubLabel(campus, hub) : "";
 
   // Announce hub changes from any source (header dialog, empty state, another tab).
   if (shownHubId !== preferences.hubId) {
     setShownHubId(preferences.hubId);
-    setAnnouncement(hub ? `Showing food for pickup at ${hub.name}.` : "");
+    setAnnouncement(hub ? `Showing food for pickup at ${hubText}.` : "");
   }
 
   // parseStoredPreferences guarantees both resolve; this keeps the types honest.
   if (!campus || !hub) return null;
 
   const { meals, pools } = getHubContent(hub.id);
-  const alternative = DEMO_CAMPUS.hubs.find(
-    (candidate) => candidate.id !== hub.id && getHubContent(candidate.id).pools.length > 0,
-  );
+  const tiss = Boolean(campus.institutionId);
+  const hour = now !== null ? campusHour(now) : null;
+  const headline =
+    hour !== null && hour >= 11 && hour < 14
+      ? "Lunch before your next lecture"
+      : tiss
+        ? "What’s cooking at TISS?"
+        : `What’s cooking at ${campusShortName(campus)}?`;
 
-  const switchTo = async (target: Hub) => {
-    const result = await setHub(target.id);
+  const switchTo = async (target: { campus: Campus; hub: Hub }) => {
+    const result =
+      target.campus.id === preferences.campusId
+        ? await setHub(target.hub.id)
+        : await save({ ...preferences, campusId: target.campus.id, hubId: target.hub.id });
     if (!result.ok) {
       setSaveError(result.message);
       return;
@@ -182,42 +223,44 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
       </p>
 
       <header>
-        <p className="flex items-center gap-2 text-sm text-secondary">
-          {campus.name}
-          <DemoBadge />
-        </p>
+        <ContextBar campus={campus} hubText={hubText} preferences={preferences} />
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="mt-2 text-3xl font-semibold tracking-tight outline-none sm:text-4xl"
+          className="mt-3 text-[2rem] leading-[1.1] font-semibold tracking-tight text-balance outline-none sm:text-[2.75rem]"
         >
-          Pickup at {hub.name}
+          {headline}
         </h1>
-        <p className="mt-2 text-[15px] text-secondary">
-          {hub.location}. {hub.access}.
-        </p>
-        <PreferenceSummary preferences={preferences} />
         <HomeSearch />
-        <CravingEntry />
-        <PlanAhead />
-        <HomeOrderBanner />
       </header>
 
-      <HubRestaurants hubName={hub.name} pools={<HomePools hubName={hub.name} />} />
+      <HomeOrderBanner />
 
-      {meals.length > 0 || pools.length > 0 ? (
-        <section aria-labelledby="preview-title" className="mt-10 sm:mt-12">
+      <HubBrowse
+        hubId={hub.id}
+        hubText={hubText}
+        dietary={preferences.dietary}
+        budgetPaise={preferences.budgetPaise ?? UNDER_BUDGET_PAISE}
+        now={now}
+        empty={
+          <EmptyHub
+            hubText={hubText}
+            alternative={browsableAlternative(campus, hub.id)}
+            currentCampusId={campus.id}
+            onSwitch={switchTo}
+            saveError={saveError}
+          />
+        }
+      />
+
+      {!tiss && (meals.length > 0 || pools.length > 0) ? (
+        <section aria-labelledby="preview-title" className="mt-12">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 id="preview-title" className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
               Campus preview
             </h2>
             <DemoBadge />
           </div>
-          <p className="mt-1.5 max-w-2xl text-[15px] text-secondary">
-            A sample restaurant, meal and pool for this demo. Nothing here places an order or
-            charges you.
-          </p>
-
           <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start md:gap-6">
             {meals.map((meal) => (
               <MealCard key={meal.item.id} meal={meal} dietaryPreference={preferences.dietary} />
@@ -239,53 +282,153 @@ function ReadyHome({ preferences, setHub }: ReadyProps) {
             })}
           </div>
         </section>
-      ) : (
-        <section
-          aria-labelledby="empty-title"
-          className="mt-10 max-w-xl rounded-2xl border border-border p-6 sm:mt-12 sm:p-8"
-        >
-          <h2 id="empty-title" className="text-xl font-semibold tracking-tight">
-            No active pools at this hub
-          </h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-secondary">
-            The demo has no sample restaurants or pools for pickup at {hub.name} yet.
-            {alternative ? ` ${alternative.name} has a sample pool you can preview.` : ""}
-          </p>
-          {alternative ? (
-            <button
-              type="button"
-              onClick={() => void switchTo(alternative)}
-              className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-foreground px-5 text-base font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75"
-            >
-              Switch to {alternative.name}
-            </button>
-          ) : null}
-          {saveError ? (
-            <p role="alert" className="mt-3 text-sm text-error">
-              {saveError}
-            </p>
-          ) : null}
-        </section>
-      )}
+      ) : null}
+
+      <CampusDiscovery campusId={campus.id} />
     </div>
   );
 }
 
-function PreferenceSummary({ preferences }: { preferences: Preferences }) {
+/** One compact line: where pickup is, the demo label and the budget. */
+function ContextBar({ campus, hubText, preferences }: { campus: Campus; hubText: string; preferences: Preferences }) {
   const dietary = DIETARY_OPTIONS.find((option) => option.id === preferences.dietary)?.label;
-  const budget =
-    preferences.budgetPaise !== null ? `Up to ${formatRupees(preferences.budgetPaise)} a meal` : null;
-  const parts = [dietary, budget].filter(Boolean);
+  const budget = preferences.budgetPaise !== null ? `${formatRupees(preferences.budgetPaise)} budget` : null;
+  const prefs = [dietary, budget].filter(Boolean).join(" · ");
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <Link
+        href="/campus"
+        aria-label={`Pickup at ${hubText}. Change pickup hub`}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold hover:text-secondary"
+      >
+        <MapPin aria-hidden="true" className="size-4 text-brand-text" />
+        <span>Pickup at {hubText}</span>
+        <ChevronDown aria-hidden="true" className="size-4 text-secondary" />
+      </Link>
+      <DemoBadge label="Demo" />
+      <span className="text-secondary">
+        {prefs ? `${prefs} · ` : ""}
+        <Link href="/onboarding" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-secondary">
+          Edit preferences
+        </Link>
+      </span>
+      <span className="sr-only">{campus.name}</span>
+    </div>
+  );
+}
+
+/** "Explore New Campus" from Main Campus, and the other way round. TISS only. */
+function CampusDiscovery({ campusId }: { campusId: string }) {
+  const other = campusId === "tiss-main" ? "tiss-new" : campusId === "tiss-new" ? "tiss-main" : null;
+  const target = other ? findCampus(other) : undefined;
+  if (!other || !target) return null;
+  const name = campusShortName(target);
+  const hubs = target.hubs.map((h) => h.name).join(", ");
+  return (
+    <section aria-labelledby="discover-campus-title" className="mt-14">
+      <Link
+        href={`/campus?hub=${encodeURIComponent(target.hubs[0]?.id ?? "")}`}
+        className="group grid items-center gap-5 overflow-hidden rounded-2xl border border-border bg-raised p-5 transition-colors hover:border-border-strong sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:p-7"
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-secondary">Campus discovery</span>
+          <span id="discover-campus-title" className="mt-1 block text-2xl font-semibold tracking-tight sm:text-3xl">
+            Explore {name}
+          </span>
+          <span className="mt-2 block text-[15px] text-secondary">{hubs}</span>
+          <span className="mt-4 inline-flex items-center gap-1.5 font-semibold group-hover:underline">
+            Open the campus map <ArrowRight aria-hidden="true" className="size-4" />
+          </span>
+        </span>
+        <CampusArt campusId={other} className="h-28 w-full text-foreground sm:h-36" />
+      </Link>
+    </section>
+  );
+}
+
+type Alternative = { campus: Campus; hub: Hub };
+
+/**
+ * No restaurants deliver to this hub. Offer a one-tap switch, a labelled demo
+ * browse of a hub that has food, and a way to pick another hub. No <article>s:
+ * nothing here is orderable from the current hub.
+ */
+function EmptyHub({
+  hubText,
+  alternative,
+  currentCampusId,
+  onSwitch,
+  saveError,
+}: {
+  hubText: string;
+  alternative: Alternative | null;
+  currentCampusId: string;
+  onSwitch: (target: Alternative) => Promise<void>;
+  saveError: string | null;
+}) {
+  const altText = alternative
+    ? alternative.campus.id === currentCampusId
+      ? hubLabel(alternative.campus, alternative.hub)
+      : `${campusShortName(alternative.campus)} · ${alternative.hub.name}`
+    : null;
+  const sample = alternative ? getDemoCatalog(alternative.hub.id) : undefined;
+  const restaurantsById = new Map((sample?.restaurants ?? []).map((r) => [r.id, r]));
+  const dishes = sample ? homeRails(sample.items, restaurantsById, null).recommended.slice(0, 8) : [];
 
   return (
-    <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="text-secondary">
-        {parts.length > 0 ? parts.join(" · ") : "No dietary or budget preferences"}
-      </span>
-      <Link href="/onboarding" className="font-medium underline underline-offset-4 hover:text-secondary">
-        Edit preferences
-      </Link>
-    </p>
+    <>
+      <section aria-labelledby="empty-title" className="mt-8 rounded-2xl border border-border p-5 sm:p-6">
+        <h2 id="empty-title" className="text-xl font-semibold tracking-tight">
+          No active pools at this hub
+        </h2>
+        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-secondary">
+          No restaurants deliver to {hubText} in this demo yet, so there&apos;s nothing to order or pool here.
+          {altText ? ` ${altText} has sample restaurants and a pool you can try.` : ""}
+        </p>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          {alternative ? (
+            <button
+              type="button"
+              onClick={() => void onSwitch(alternative)}
+              className="inline-flex h-12 items-center gap-2 rounded-xl bg-foreground px-5 text-base font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75"
+            >
+              Switch to {altText}
+            </button>
+          ) : null}
+          <Link
+            href="/onboarding"
+            className="inline-flex h-12 items-center rounded-xl border border-border-strong px-5 text-base font-semibold hover:border-foreground"
+          >
+            Choose another hub
+          </Link>
+          <Link href="/food-guide" className="inline-flex h-12 items-center px-1 text-[15px] font-medium underline underline-offset-4">
+            Ask Food Guide
+          </Link>
+        </div>
+        {saveError ? (
+          <p role="alert" className="mt-3 text-sm text-error">
+            {saveError}
+          </p>
+        ) : null}
+      </section>
+
+      {alternative && dishes.length > 0 ? (
+        <Rail
+          id="demo-browse-title"
+          title={
+            <>
+              Browse {altText}&apos;s menu
+              <DemoBadge label="Demo browsing" />
+            </>
+          }
+          subtitle={`For a look only. Switch to ${altText} to order these.`}
+        >
+          {dishes.map((dish) => (
+            <DishTile key={dish.item.id} dish={dish} href="" />
+          ))}
+        </Rail>
+      ) : null}
+    </>
   );
 }
 
@@ -294,7 +437,7 @@ function HomeSearch() {
   return (
     <form
       role="search"
-      className="relative mt-6 max-w-xl md:hidden"
+      className="relative mt-4 max-w-xl md:hidden"
       onSubmit={(event) => {
         event.preventDefault();
         const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
@@ -317,78 +460,109 @@ function HomeSearch() {
   );
 }
 
-/** Live catalog for this hub. Silent when the hub has no restaurants; the preview below explains. */
-function HubRestaurants({ hubName, pools }: { hubName: string; pools: React.ReactNode }) {
+/** Live catalog for this hub, in Home's scan order. */
+function HubBrowse({
+  hubId,
+  hubText,
+  dietary,
+  budgetPaise,
+  now,
+  empty,
+}: {
+  hubId: string;
+  hubText: string;
+  dietary: Preferences["dietary"];
+  budgetPaise: number;
+  now: number | null;
+  empty: React.ReactNode;
+}) {
   const { catalog, retryCatalog } = useMarketplace();
+  const { list } = usePools();
+  const poolMatches = usePoolMatches();
 
-  if (catalog.status === "loading") {
-    return (
-      <div aria-hidden="true" className="mt-10 grid gap-6 motion-safe:animate-pulse sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="aspect-[16/9] rounded-xl bg-surface" />
-        ))}
-      </div>
-    );
-  }
+  const rails = useMemo(
+    () =>
+      catalog.status === "ready"
+        ? homeRails(catalog.catalog.items, catalog.restaurantsById, dietary, budgetPaise)
+        : null,
+    [catalog, dietary, budgetPaise],
+  );
+
+  if (catalog.status === "loading") return <BrowseSkeleton />;
   if (catalog.status === "error") {
     return (
-      <div className="mt-10">
-        <StatePanel
-          tone="error"
-          title={catalog.message}
-          body="The sample preview below still works."
-          action={{ label: "Try again", onClick: retryCatalog }}
-        />
+      <div className="mt-8">
+        <StatePanel tone="error" title={catalog.message} action={{ label: "Try again", onClick: retryCatalog }} />
       </div>
     );
   }
 
   const { restaurants, items } = catalog.catalog;
-  if (restaurants.length === 0) return pools;
+  if (restaurants.length === 0 || !rails) return empty;
 
   const categories = [...new Set(restaurants.flatMap((r) => r.cuisines))].sort((a, b) => a.localeCompare(b));
+  const openPools = list.status === "ready" ? list.pools.filter((p) => p.status === "OPEN") : [];
   const summaries = restaurants.map((restaurant) => {
     const available = items.filter((item) => item.restaurantId === restaurant.id && item.available);
     const prices = available
       .map((item) => soloEstimate(item)?.totalPaise)
       .filter((value): value is number => value !== undefined);
+    const pool = openPools.find((p) => p.restaurantId === restaurant.id);
     return {
       restaurant,
       availableCount: available.length,
       fromPaise: prices.length > 0 ? Math.min(...prices) : null,
+      matchLabel: pool ? `Pool open · ${pool.participants} joined` : undefined,
     };
   });
+  const lateNight = now !== null && isLateNight(now) && rails.lateNight.length > 0;
 
   return (
     <>
-      <nav aria-label="Categories" className="mt-8">
-        <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-          {categories.map((category) => (
-            <li key={category} className="shrink-0">
-              <Link
-                href={`/explore?category=${encodeURIComponent(category)}`}
-                className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[15px] font-medium transition-colors hover:border-foreground active:bg-surface"
-              >
-                {category}
-              </Link>
-            </li>
+      {rails.recommended.length > 0 ? (
+        <HeroRail
+          id="recommended-title"
+          title={dietary ? `Picked for you at ${hubText}` : `Popular at ${hubText}`}
+          dishes={rails.recommended}
+        />
+      ) : null}
+
+      <FoodGuideEntry budgetPaise={budgetPaise} hubText={hubText} />
+
+      <CategoryRail categories={categories} />
+
+      {/* HomePools mounts one frame before it has a clock; keep the skeleton until its section exists. */}
+      <div className="[&:has(>section)>[data-pools-skeleton]]:hidden">
+        {poolMatches.status !== "loading" ? <HomePools hubName={hubText} /> : null}
+        {poolMatches.status === "loading" || poolMatches.status === "ready" ? <PoolsSkeleton /> : null}
+      </div>
+
+      {rails.underBudget.length > 0 ? (
+        <BudgetList budgetPaise={budgetPaise} dishes={rails.underBudget.slice(0, 8)} />
+      ) : null}
+
+      <div className="mt-10">
+        <LunchSuggestion hubId={hubId} hubText={hubText} now={now} />
+      </div>
+
+      {lateNight ? (
+        <Rail id="late-night-title" title={<LateNightTitle />}>
+          {rails.lateNight.map((dish) => (
+            <DishTile key={dish.item.id} dish={dish} />
           ))}
-        </ul>
-      </nav>
+        </Rail>
+      ) : null}
 
-      {pools}
-
-      <section aria-labelledby="restaurants-title" className="mt-10">
+      <section aria-labelledby="restaurants-title" className="mt-12">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="restaurants-title" className="flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
-            Restaurants at {hubName}
-            <DemoBadge />
+          <h2 id="restaurants-title" className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
+            Restaurants at {hubText}
           </h2>
-          <Link href="/explore" className="text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
+          <Link href="/explore" className="inline-flex h-11 items-center text-[15px] font-medium underline underline-offset-4 hover:text-secondary">
             See all food
           </Link>
         </div>
-        <ul className="mt-5 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4 grid gap-x-6 gap-y-6 sm:grid-cols-2 sm:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4">
           {summaries.map((summary) => (
             <li key={summary.restaurant.id}>
               <RestaurantCard {...summary} />
@@ -400,48 +574,37 @@ function HubRestaurants({ hubName, pools }: { hubName: string; pools: React.Reac
   );
 }
 
-/** Entry point into Food Guide from the top of Home. */
-function CravingEntry() {
+/** Food Guide as a search-like prompt with a few ready questions. */
+function FoodGuideEntry({ budgetPaise, hubText }: { budgetPaise: number; hubText: string }) {
+  const prompts = [
+    { label: "Something spicy?", query: "Something spicy" },
+    { label: `Meals under ${formatRupees(budgetPaise)}`, query: `Meals under ${formatRupees(budgetPaise)}` },
+    { label: `Pool with students at ${hubText}`, query: `Pool with students at ${hubText}` },
+    { label: "Schedule lunch at 1 PM", query: "Schedule lunch at 1 PM" },
+  ];
   return (
-    <Link
-      href="/food-guide"
-      className="mt-4 flex max-w-xl items-center gap-4 rounded-2xl bg-elevated px-4 py-3.5 transition-colors hover:bg-surface"
-    >
-      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-background">
-        <Compass className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">Tell us what you&apos;re craving</span>
-        <span className="block text-sm text-secondary">Food Guide finds meals and pools in English, Hindi or Hinglish.</span>
-      </span>
-      <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
-    </Link>
-  );
-}
-
-const PLAN_AHEAD = [
-  { href: "/zero-wait", label: "Zero-Wait", body: "Pick up between lectures", icon: Timer },
-  { href: "/routines", label: "Routines", body: "Repeat a meal time", icon: Repeat },
-  { href: "/dine-together", label: "DineTogether", body: "Eat with others on campus", icon: UtensilsCrossed },
-];
-
-function PlanAhead() {
-  return (
-    <nav aria-label="Plan ahead" className="mt-3 max-w-xl">
-      <ul className="grid grid-cols-3 gap-2">
-        {PLAN_AHEAD.map(({ href, label, body, icon: Icon }) => (
-          <li key={href}>
+    <section aria-label="Food Guide" className="mt-10 rounded-2xl bg-surface p-4 sm:p-5">
+      <Link
+        href="/food-guide"
+        className="flex min-h-14 items-center gap-3 rounded-xl border border-border-strong bg-raised px-4 transition-colors hover:border-foreground"
+      >
+        <Search aria-hidden="true" className="size-5 shrink-0 text-secondary" />
+        <span className="min-w-0 flex-1 truncate text-base">Tell us what you&apos;re craving</span>
+        <span className="hidden text-sm font-medium text-secondary sm:inline">Food Guide</span>
+        <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
+      </Link>
+      <ul className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {prompts.map((p) => (
+          <li key={p.label} className="shrink-0">
             <Link
-              href={href}
-              className="flex h-full min-h-11 flex-col gap-1 rounded-xl border border-border px-3 py-2.5 transition-colors hover:border-border-strong hover:bg-elevated"
+              href={`/food-guide?q=${encodeURIComponent(p.query)}`}
+              className="inline-flex h-10 items-center rounded-full border border-border bg-raised px-4 text-[15px] transition-colors hover:border-foreground"
             >
-              <Icon aria-hidden="true" className="size-4 text-secondary" />
-              <span className="text-sm font-semibold">{label}</span>
-              <span className="text-xs leading-snug text-secondary">{body}</span>
+              {p.label}
             </Link>
           </li>
         ))}
       </ul>
-    </nav>
+    </section>
   );
 }

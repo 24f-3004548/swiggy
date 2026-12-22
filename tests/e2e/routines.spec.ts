@@ -52,7 +52,8 @@ test.describe("routines, demo", () => {
     await main(page).getByRole("button", { name: /^Lunch Break/ }).click();
     const form = main(page).getByRole("region", { name: "New routine: Lunch Break" });
     await expect(form.getByLabel("Name")).toHaveValue("Lunch Break");
-    await expect(form.getByLabel("Time")).toHaveValue("12:50");
+    // Illustrative preset time from Worker B (PRESET_DEFAULT_TIMES), not an official schedule.
+    await expect(form.getByLabel("Time")).toHaveValue("13:00");
     await expect(form).toContainText("Campus time (IST, Asia/Kolkata)");
     for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
       await expect(form.getByRole("button", { name: day })).toHaveAttribute("aria-pressed", "true");
@@ -67,7 +68,7 @@ test.describe("routines, demo", () => {
     await expect(card.getByRole("checkbox", { name: "Remind me before each pickup time" })).not.toBeChecked();
 
     const plan = card.getByRole("link", { name: /Plan pickup for .*22 Dec/ });
-    await expect(plan).toHaveAttribute("href", /restaurant=desi-thali-house&hub=gate-2&time=12%3A50&date=2026-12-22/);
+    await expect(plan).toHaveAttribute("href", /restaurant=desi-thali-house&hub=gate-2&time=13%3A00&date=2026-12-22/);
   });
 
   test("validates the form inline and keeps edits", async ({ page }) => {
@@ -152,9 +153,9 @@ test.describe("routines, demo", () => {
     const card = await createLunchBreak(page);
     await expect(main(page).getByRole("region", { name: /^Reminder inbox/ })).toHaveCount(0);
 
-    // 12:50 lunch, reminder 30 minutes before: due at 12:20, the fixed clock time.
+    // 13:00 lunch, reminder 60 minutes before: due at 12:00, already reached at the fixed 12:20 clock.
     await card.getByRole("checkbox", { name: "Remind me before each pickup time" }).check();
-    await card.getByLabel("How early").selectOption("30");
+    await card.getByLabel("How early").selectOption("60");
     await card.getByRole("button", { name: "Save reminder choice" }).click();
 
     const inbox = main(page).getByRole("region", { name: /^Reminder inbox/ });

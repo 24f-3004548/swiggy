@@ -22,6 +22,10 @@ insert into public.restaurants (id, campus_id, name, cuisines, simulated, sort_o
   ('north-canteen', 'quad-north-campus', 'North Canteen', '{North Indian}', true, 0)
 on conflict (id) do nothing;
 
+insert into public.restaurant_campuses (restaurant_id, campus_id) values
+  ('north-canteen', 'quad-north-campus')
+on conflict do nothing;
+
 insert into public.restaurant_hubs (campus_id, restaurant_id, hub_id) values
   ('quad-north-campus', 'north-canteen', 'north-gate')
 on conflict do nothing;
@@ -111,21 +115,21 @@ select 'gate-2-lunch-d' || d, 'quad-demo-campus', 'gate-2', 'central-dining-hall
        'Community lunch table', 'An open table for anyone eating alone between classes.',
        'college', 'Student Affairs Office',
        quad_private.campus_instant(quad_private.campus_today() + d, 13 * 60),
-       quad_private.campus_instant(quad_private.campus_today() + d, 14 * 60), 8, '{green-plates}'
+       quad_private.campus_instant(quad_private.campus_today() + d, 14 * 60), 8, '{green-plates}'::text[]
 from generate_series(0, 6) d
 union all
 select 'chai-circle-d' || d, 'quad-demo-campus', 'gate-2', 'gate-2-food-court',
        'Evening chai meetup', 'The Food Club hosts a relaxed chai break. Bring a friend or come alone.',
        'club', 'Campus Food Club',
        quad_private.campus_instant(quad_private.campus_today() + d, 17 * 60 + 30),
-       quad_private.campus_instant(quad_private.campus_today() + d, 18 * 60 + 30), 6, '{chai-and-momos}'
+       quad_private.campus_instant(quad_private.campus_today() + d, 18 * 60 + 30), 6, '{chai-and-momos}'::text[]
 from generate_series(0, 6) d
 union all
 select 'north-lunch-d' || d, 'quad-north-campus', 'north-gate', 'north-commons',
        'North Commons lunch', 'An open lunch table at North Commons.',
        'college', 'North Campus Office',
        quad_private.campus_instant(quad_private.campus_today() + d, 13 * 60),
-       quad_private.campus_instant(quad_private.campus_today() + d, 14 * 60), 8, '{north-regulars}'
+       quad_private.campus_instant(quad_private.campus_today() + d, 14 * 60), 8, '{north-regulars}'::text[]
 from generate_series(0, 6) d
 on conflict (id) do update set
   starts_at = excluded.starts_at, ends_at = excluded.ends_at, cancelled_at = null;

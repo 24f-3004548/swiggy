@@ -56,6 +56,10 @@ const STATUS: Record<ApiErrorCode, number> = {
   unknown_batch: 404,
   invalid_transition: 409,
   unknown_notification: 404,
+  swiggy_not_connected: 409,
+  swiggy_expired: 409,
+  swiggy_unavailable: 503,
+  location_unavailable: 422,
   internal_error: 500,
 };
 

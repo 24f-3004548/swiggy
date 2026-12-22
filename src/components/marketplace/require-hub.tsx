@@ -34,6 +34,7 @@ export function RequireHub({
           title="Couldn't load your session"
           body={state.message}
           action={{ label: "Try again", onClick: retry }}
+          secondary={{ label: "Use the browser demo instead", href: "/login" }}
         />
       );
     case "signed-out":
@@ -41,7 +42,9 @@ export function RequireHub({
         <StatePanel
           headingLevel={1}
           title="Sign in to see food at your campus"
+          body="Or try the browser demo. It opens at TISS Main Campus · Main Gate and saves only on this device."
           action={{ label: "Sign in", href: "/login" }}
+          secondary={{ label: "Try demo", href: "/login" }}
         />
       );
     case "empty":

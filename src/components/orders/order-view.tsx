@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import { Check, ChevronLeft, Eye, EyeOff, MapPin, ShoppingBag, Store } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
+import { OrderBaggy } from "@/components/mascots/placements";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { RequireHub } from "@/components/marketplace/require-hub";
+import { Artifact } from "@/components/artifacts/artifact";
 import { StatePanel } from "@/components/ui/state-panel";
 import type { Order, OrderStatus, PickupAssistance } from "@/lib/client/order-types";
 import { DEMO_CAMPUS } from "@/lib/demo/fixture";
@@ -85,6 +87,7 @@ function OrderHistory() {
         {header}
         <StatePanel
           title="Your orders will appear here after checkout."
+          artifact="food-container"
           body="Join a pool, and when it locks you'll confirm your share and pay."
           action={{ label: "Explore food", href: "/explore" }}
           secondary={{ label: "See pools", href: "/pools" }}
@@ -187,6 +190,7 @@ function OrderPage({ id }: { id: string }) {
         {o.status !== "COMPLETED" && o.status !== "AT_HUB" && o.estimatedArrival ? (
           <p className="mt-1 text-[15px] text-secondary">Estimated at {o.hub.name} by {clock(o.estimatedArrival)}</p>
         ) : null}
+        <OrderBaggy orderId={o.id} status={o.status} className="mt-3" />
       </header>
 
       {order.reconnecting ? (
@@ -267,11 +271,17 @@ function PickupCard({ order: o }: { order: Order }) {
   const [shown, setShown] = useState(false);
   const collected = o.collectedAt !== null;
   return (
-    <section aria-labelledby="pickup-title" className="rounded-3xl border border-foreground p-5 sm:p-6">
-      <h2 id="pickup-title" className="text-sm font-medium text-secondary">
+    <section aria-labelledby="pickup-title" className="relative rounded-3xl border border-foreground p-5 sm:p-6">
+      {/* The ticket while the bag is on its way; a receipt once it's collected. */}
+      <Artifact
+        name={collected || o.status === "COMPLETED" ? "receipt" : "pickup-ticket"}
+        size={48}
+        className="absolute top-4 right-4 sm:top-5 sm:right-5"
+      />
+      <h2 id="pickup-title" className="pr-14 text-sm font-medium text-secondary">
         Pick up at
       </h2>
-      <p className="mt-1 flex items-start gap-2 text-2xl font-semibold tracking-tight">
+      <p className="mt-1 flex items-start gap-2 pr-14 text-2xl font-semibold tracking-tight">
         <MapPin aria-hidden="true" className="mt-1 size-5 shrink-0" />
         {o.hub.name}
       </p>
@@ -460,7 +470,7 @@ function Tracking({ order: o, restaurant }: { order: Order; restaurant: string }
               <span
                 key={i}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold ${
-                  mine ? "bg-brand text-white" : "bg-surface text-secondary"
+                  mine ? "bg-brand text-white dark:text-[#141414]" : "bg-surface text-secondary"
                 }`}
               >
                 <ShoppingBag className="size-3.5" />

@@ -11,7 +11,7 @@ import {
   type RoutineUpdate,
 } from "./types";
 
-const PRESETS = ["morning_chai", "lunch_break", "post_gym", "evening_snacks", "midnight_hunger", "custom"] as const;
+const PRESETS = ["morning_chai", "lunch_break", "post_gym", "evening_snacks", "dinner", "midnight_hunger", "custom"] as const;
 
 const nameSchema = z.string().trim().min(1).max(ROUTINE_LIMITS.nameMax);
 const weekdaysSchema = z

@@ -125,6 +125,7 @@ describe("pool reads", () => {
           version: 2,
           deliveryFeePaise: 2000,
           projectedFeePaise: 1000,
+          simulated: false,
         },
       ],
       serverTime: SERVER_TIME,
@@ -205,7 +206,8 @@ describe("pool writes", () => {
     await joinRoute(request(`/api/pools/${POOL_ID}/join`, { method: "POST", body }), params());
     await leaveRoute(request(`/api/pools/${POOL_ID}/leave`, { method: "POST", body }), params());
     const args = { p_pool_id: POOL_ID, p_version: 2, p_request_id: REQUEST_ID };
-    expect(client.rpc.mock.calls).toEqual([
+    // Responses are priced with the hub's fee schedule.
+    expect((client.rpc.mock.calls as unknown as [string, unknown][]).filter(([name]) => name !== "fee_schedule")).toEqual([
       ["join_pool", args],
       ["leave_pool", args],
     ]);

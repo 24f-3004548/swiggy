@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useId, useMemo, useState } from "react";
-import { BellRing, Coffee, Dumbbell, MoonStar, Plus, Repeat, Sandwich, UtensilsCrossed } from "lucide-react";
+import { BellRing, Coffee, Dumbbell, MoonStar, Plus, Repeat, Sandwich, Soup, UtensilsCrossed } from "lucide-react";
+import { PRESET_DEFAULT_TIMES } from "@/lib/routines/types";
 import { DemoBadge } from "@/components/demo-badge";
 import { RequireHub } from "@/components/marketplace/require-hub";
+import { Mascot } from "@/components/mascots/mascot";
 import { StatePanel } from "@/components/ui/state-panel";
 import { AccessErrorPanel, ConfirmDialog, NoticeBanner, type Notice } from "@/components/zero-wait/confirm-dialog";
 import {
@@ -29,12 +31,14 @@ const COPY = "Routines never place or pay for an order. We'll remind you; you co
 
 type Preset = { id: Exclude<RoutinePreset, "custom">; name: string; weekdays: number[]; time: string; restaurantId: string; Icon: typeof Coffee };
 
+// Times are illustrative starting points, not official TISS schedules.
 const PRESETS: readonly Preset[] = [
-  { id: "morning_chai", name: "Morning Chai", weekdays: [1, 2, 3, 4, 5], time: "08:30", restaurantId: "tapri-chai-corner", Icon: Coffee },
-  { id: "lunch_break", name: "Lunch Break", weekdays: [1, 2, 3, 4, 5], time: "12:50", restaurantId: "desi-thali-house", Icon: UtensilsCrossed },
-  { id: "post_gym", name: "Post-Gym Meals", weekdays: [1, 3, 5], time: "19:00", restaurantId: "green-tiffin", Icon: Dumbbell },
-  { id: "evening_snacks", name: "Evening Snacks", weekdays: [0, 1, 2, 3, 4, 5, 6], time: "17:30", restaurantId: "momo-junction", Icon: Sandwich },
-  { id: "midnight_hunger", name: "Midnight Hunger", weekdays: [5, 6], time: "23:30", restaurantId: "midnight-biryani", Icon: MoonStar },
+  { id: "morning_chai", name: "Morning Chai", weekdays: [1, 2, 3, 4, 5], time: PRESET_DEFAULT_TIMES.morning_chai, restaurantId: "tapri-chai-corner", Icon: Coffee },
+  { id: "lunch_break", name: "Lunch Break", weekdays: [1, 2, 3, 4, 5], time: PRESET_DEFAULT_TIMES.lunch_break, restaurantId: "desi-thali-house", Icon: UtensilsCrossed },
+  { id: "post_gym", name: "Post-Gym Meals", weekdays: [1, 3, 5], time: PRESET_DEFAULT_TIMES.post_gym, restaurantId: "green-tiffin", Icon: Dumbbell },
+  { id: "evening_snacks", name: "Evening Snacks", weekdays: [0, 1, 2, 3, 4, 5, 6], time: PRESET_DEFAULT_TIMES.evening_snacks, restaurantId: "momo-junction", Icon: Sandwich },
+  { id: "dinner", name: "Dinner", weekdays: [0, 1, 2, 3, 4, 5, 6], time: PRESET_DEFAULT_TIMES.dinner, restaurantId: "desi-thali-house", Icon: Soup },
+  { id: "midnight_hunger", name: "Midnight Hunger", weekdays: [5, 6], time: PRESET_DEFAULT_TIMES.midnight_hunger, restaurantId: "midnight-biryani", Icon: MoonStar },
 ];
 
 export function RoutinesSkeleton() {
@@ -261,7 +265,10 @@ function Routines({ campus, currentHub }: { campus: Campus; currentHub: Hub }) {
           <h2 id="presets-title" className="text-xl font-semibold tracking-tight">
             Start from a preset
           </h2>
-          <p className="mt-1 text-sm text-secondary">You can change the days, time, restaurant and hub before saving.</p>
+          <p className="mt-1 text-sm text-secondary">
+            Preset times are illustrative, not official TISS schedules. You can change the days, time, restaurant and
+            hub before saving.
+          </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {PRESETS.map((p) => (
               <li key={p.id}>
@@ -312,6 +319,7 @@ function Routines({ campus, currentHub }: { campus: Campus; currentHub: Hub }) {
           <div className="mt-4">
             <StatePanel
               title="No routines yet"
+              illustration={<Mascot character="bun" mood="think" size={88} />}
               body="Pick a preset or create your own. A routine remembers when you usually eat; it never orders for you."
               action={editing ? undefined : { label: "Create a routine", onClick: startCustom }}
             />

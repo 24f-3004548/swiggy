@@ -48,7 +48,10 @@ async function signIn(email) {
 }
 
 const accounts = {};
-for (const name of ["student.a", "student.b", "student.c", "student.d", "admin", "admin2", "ambassador", "moderator", "staff", "staff2", "vendor"]) {
+for (const name of [
+  "student.a", "student.b", "student.c", "student.d", "admin", "admin2", "ambassador", "moderator", "staff", "staff2", "vendor",
+  "student.tiss", "student.tissnew", "admin.tiss", "staff.tissmain",
+]) {
   accounts[name] = await signIn(`${name}@quad.test`);
 }
 const { c: a } = accounts["student.a"];
@@ -186,6 +189,30 @@ const codes = sql(`select string_agg(quad_private.bag_code(b), ',') from public.
 check("staff queue never contains pickup codes", r.status === 200 && codes.every((code) => !JSON.stringify(r.body).includes(`"${code}"`)), r.status);
 r = await vendor("/api/vendor/orders");
 check("vendor batches carry no codes, payments or identities", r.status === 200 && !/SIM-|@quad\.test|pickupCode/.test(JSON.stringify(r.body)), r.status);
+
+// ------------------------------------------------------------------ TISS campuses
+const { c: tiss } = accounts["student.tiss"];
+const { c: tissAdmin } = accounts["admin.tiss"];
+const { c: tissStaff } = accounts["staff.tissmain"];
+r = await tiss("/api/catalog?hubId=tiss-main-gate");
+check("Main Campus · Main Gate has a populated simulated catalog", r.status === 200 && r.body.restaurants.length === 8, r.body?.restaurants?.length);
+r = await tiss("/api/pools?hubId=tiss-main-gate");
+check("demo pools are labelled and not joinable",
+  r.status === 200 && r.body.pools.some((p) => p.simulated) && r.body.pools.filter((p) => p.simulated).every((p) => p.projectedFeePaise === null),
+  r.body?.pools?.map((p) => [p.simulated, p.projectedFeePaise]));
+const demo = r.body.pools.find((p) => p.simulated);
+r = await tiss(`/api/pools/${demo.id}/join`, { method: "POST", body: { version: demo.version, requestId: randomUUID() } });
+check("joining a demo pool is refused", r.status === 409, r);
+r = await tiss("/api/pools?hubId=tiss-new-gate");
+check("the two Main Gates are separate pool destinations", r.body.pools.every((p) => p.hubId === "tiss-new-gate"), r.body?.pools?.map((p) => p.hubId));
+r = await tissStaff("/api/staff/hubs/tiss-new-gate/bags");
+check("Main Campus staff cannot open New Campus pickup", r.status === 403, r);
+r = await tissAdmin("/api/admin/hubs");
+check("the TISS admin manages both TISS campuses", r.status === 200 && r.body.total === 11, r.body?.total);
+r = await tiss("/api/food-guide", { method: "POST", body: { hubId: "tiss-main-gate", query: "Hostel 5 ke liye kuch 150 ke andar", previous: null, requestId: randomUUID() } });
+check("Food Guide asks before switching campus", r.status === 200 && r.body.campusMismatch?.mentionedCampusId === "tiss-new", r.body?.campusMismatch);
+r = await tiss("/api/swiggy/status");
+check("Swiggy status reports no guest discovery", r.status === 200 && r.body.guestDiscovery === false, r.body);
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
 process.exit(failures ? 1 : 0);

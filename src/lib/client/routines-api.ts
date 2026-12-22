@@ -65,7 +65,7 @@ const MAX_ROUTINES = 10;
 const recordShape = z.object({
   id: z.string(),
   name: z.string().min(1).max(40),
-  preset: z.enum(["morning_chai", "lunch_break", "post_gym", "evening_snacks", "midnight_hunger", "custom"]),
+  preset: z.enum(["morning_chai", "lunch_break", "post_gym", "evening_snacks", "dinner", "midnight_hunger", "custom"]),
   weekdays: z.array(z.number().int().min(0).max(6)).min(1),
   time: z.string(),
   restaurantId: z.string(),

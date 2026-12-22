@@ -11,7 +11,7 @@ pnpm install
 pnpm build && pnpm start   # leave NEXT_PUBLIC_SUPABASE_* unset for the browser demo
 ```
 
-Open `http://localhost:3000` in a fresh browser profile and use a phone-sized window (390 px) for the student flow. Steps 4–6 need a pool at Gate 2 that is open and has room for you; see step 4.
+Open `http://localhost:3000/login` in a fresh browser profile and use a phone-sized window (390 px) for the student flow. **Try demo** opens TISS Mumbai at **Main Campus · Main Gate** with a populated marketplace. The 11 TISS pickup points are proposed locations; access details and exact positions are not yet verified. The earlier Quad Demo Campus and Gate 2 remain available under onboarding for regression checks.
 
 Food Guide uses Sarvam when `SARVAM_API_KEY` is set on the server. Without it, or
 when Sarvam fails, Food Guide uses its built-in rules and says so in a
@@ -21,12 +21,12 @@ banner. The walkthrough is designed for that fallback path.
 
 | # | Step | Where | What to show |
 | --- | --- | --- | --- |
-| 1 | Campus onboarding | `/onboarding` | Choose **Quad Demo Campus** and **Gate 2**. Point out the step-free alternative hub and the optional diet and budget preferences. |
-| 2 | Hinglish Food Guide query | `/food-guide` | Type `150 ke andar spicy aur filling`, or `sasta veg khana pool ke saath`. Show the applied filters chips and the provenance footnote. If the provider is off, show the fallback banner. |
+| 1 | Campus onboarding | `/login` → **Try demo**, then `/onboarding` | TISS Mumbai → **Main Campus** or **New Campus** → a pickup point. Labels always carry the campus (“New Campus · Main Gate”). Show `/campus`, the schematic map (not to scale) with a list alternative. |
+| 2 | Hinglish Food Guide query | `/food-guide` | Type `Hostel 3 ke paas kuch spicy bata` or `150 ke andar spicy aur filling`. Show the filter chips and provenance. Try `Hostel 5 ke liye dinner` from Main Campus: Food Guide explains the campus difference and asks before switching. If the provider is off, show the fallback banner. |
 | 3 | Affordable recommendation | Food Guide result card | Read the solo estimate: price, packaging, tax and delivery. Prices come from the catalog, never from model text. |
-| 4 | Compatible pool discovery | Result card pool line, or `/pools` | **Needs a pool:** if no card shows a pool line, start one from `/pools` before the demo. Show the pooled estimate and the countdown. |
+| 4 | Compatible pool discovery | Result card pool line, or `/pools` | The demo seeds pools at Main Gate, Quadrangle, Hostel 3, New Campus Main Gate, Amphitheatre and Hostel 5, labelled **Demo**. If none has room, start one from `/pools`. Show the pooled estimate and the countdown. |
 | 5 | Join a pool | **Join pool** → confirmation dialog | Joining only happens after explicit confirmation; the dialog opens on **Not now**. |
-| 6 | Delivery fee reduction | Pool room | Show the participant count and fee ladder: delivery each falls as students join. |
+| 6 | Delivery fee reduction | Pool room | Show the participant count and fee ladder: delivery each falls as students join. Tango celebrates only after the server confirms the lower fee. |
 | 7 | Personal cart | **Add** on the card, then the header cart | The cart is private. A different restaurant asks before replacing. |
 | 8 | AutoSplit | `/checkout?pool=…` after the pool locks | Show equal versus itemized split, the rounding note, and each student's share. |
 | 9 | Simulated payment | **Confirm**, then **Pay** | The payment is labelled simulated. Tapping twice still makes one order. |
@@ -36,6 +36,10 @@ banner. The walkthrough is designed for that fallback path.
 | 13 | Routine creation | `/routines` | Use the **Lunch Break** preset, choose weekdays and create it. Reminders are a separate opt-in. A routine never orders or pays by itself. |
 | 14 | DineTogether discovery | `/dine-together` | Public venues, host type, time and seats left. Open Seat is opt-in in `/settings/social`. Report and block are on every meal. |
 | 15 | Campus analytics | `/admin` | **Competition demo** tab with synthetic data, labelled as such; **Observed** is admin-only. Open **Operations** for hubs, fee rules and flags, with change history. |
+
+## Swiggy connection (optional)
+
+`/discover` shows read-only **Live Swiggy listings** after **Connect Swiggy**, which needs a Quad account and opens Swiggy's own phone and OTP sign-in. Quad never sees the OTP and can't order on Swiggy. Production access is invite-based, so live listings may be unavailable; the page says so instead of showing anything invented. Skip this step when the deployment isn't approved.
 
 ## Operations side (optional, 2 minutes)
 

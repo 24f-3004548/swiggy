@@ -7,7 +7,7 @@
 import type { DietaryTag, Restaurant } from "@/lib/demo/fixture";
 import { formatRupees } from "@/lib/demo/format";
 import { satisfiesDietary } from "@/lib/demo/preferences";
-import { getDeliveryFeePerStudent, quoteStudent } from "@/lib/pricing";
+import { getDeliveryFeePerStudent, quoteStudent, type FeeSchedule } from "@/lib/pricing";
 import { GUIDE_MAX_RESULTS, type GuideIntent, type GuideResult, type PoolOption } from "./types";
 
 export type CandidateItem = {
@@ -45,36 +45,50 @@ export type RankingInput = {
   pools: readonly CandidatePool[];
   cartRestaurantId: string | null;
   attributeSource: GuideResult["attributes"]["source"];
+  /** The hub's active campus fee rule. Omitted in demo mode, which uses the default schedule. */
+  schedule?: FeeSchedule;
 };
 
 const PER_RESTAURANT = 2;
 /** Drinks and desserts are suggested only when asked for; Food Guide recommends meals. */
 const ON_REQUEST = new Set(["Beverages", "Desserts"]);
 
-function totalFor(item: CandidateItem, participants: number): number {
-  return quoteStudent({
-    participants,
-    subtotalPaise: item.pricePaise,
-    packagingPaise: item.packagingPaise,
-    taxPaise: item.taxPaise,
-    discountPaise: 0,
-  }).totalPaise;
+function quoteFor(item: CandidateItem, participants: number, schedule: FeeSchedule | undefined) {
+  return quoteStudent(
+    {
+      participants,
+      subtotalPaise: item.pricePaise,
+      packagingPaise: item.packagingPaise,
+      taxPaise: item.taxPaise,
+      discountPaise: 0,
+    },
+    schedule,
+  );
+}
+
+function totalFor(item: CandidateItem, participants: number, schedule: FeeSchedule | undefined): number {
+  return quoteFor(item, participants, schedule).totalPaise;
 }
 
 /** The pool that gives this meal the lowest per-student delivery. Joined pools win. */
-function bestPool(item: CandidateItem, pools: readonly CandidatePool[], soloTotal: number): PoolOption | null {
+function bestPool(
+  item: CandidateItem,
+  pools: readonly CandidatePool[],
+  soloTotal: number,
+  schedule: FeeSchedule | undefined,
+): PoolOption | null {
   const options = pools
     .filter((pool) => pool.restaurantId === item.restaurantId && (pool.joined || pool.joinable))
     .map((pool): PoolOption => {
       const participants = pool.joined ? pool.participants : pool.participants + 1;
-      const pooledTotalPaise = totalFor(item, participants);
+      const pooledTotalPaise = totalFor(item, participants, schedule);
       return {
         poolId: pool.id,
         participants: pool.participants,
         capacity: pool.capacity,
         closesAt: pool.closesAt,
         joined: pool.joined,
-        pooledDeliveryPaise: getDeliveryFeePerStudent(participants),
+        pooledDeliveryPaise: getDeliveryFeePerStudent(participants, schedule),
         pooledTotalPaise,
         estimatedSavingsPaise: soloTotal - pooledTotalPaise,
       };
@@ -100,7 +114,7 @@ const DIETARY_LABEL: Record<DietaryTag, string> = {
 type Scored = GuideResult & { score: number; effectiveTotal: number };
 
 export function rank(input: RankingInput): GuideResult[] {
-  const { intent } = input;
+  const { intent, schedule } = input;
   const restaurants = new Map(input.restaurants.map((restaurant) => [restaurant.id, restaurant]));
   const terms = intent.terms.map((term) => term.toLowerCase());
   const scored: Scored[] = [];
@@ -119,24 +133,18 @@ export function rank(input: RankingInput): GuideResult[] {
     const haystack = `${item.name} ${item.description}`.toLowerCase();
     if (terms.length > 0 && !terms.some((term) => haystack.includes(term))) continue;
 
-    const soloQuote = quoteStudent({
-      participants: 1,
-      subtotalPaise: item.pricePaise,
-      packagingPaise: item.packagingPaise,
-      taxPaise: item.taxPaise,
-      discountPaise: 0,
-    });
-    const pool = bestPool(item, input.pools, soloQuote.totalPaise);
+    const soloQuote = quoteFor(item, 1, schedule);
+    const pool = bestPool(item, input.pools, soloQuote.totalPaise, schedule);
     if (intent.poolOnly && !pool) continue;
     if (intent.zeroDelivery && (!pool || pool.pooledDeliveryPaise !== 0)) continue;
 
     const groupSize = intent.groupSize !== null && intent.groupSize >= 2 ? intent.groupSize : null;
-    const groupTotal = groupSize ? totalFor(item, groupSize) : null;
+    const groupTotal = groupSize ? totalFor(item, groupSize, schedule) : null;
     const group =
       groupSize && groupTotal !== null
         ? {
             size: groupSize,
-            deliveryPaise: getDeliveryFeePerStudent(groupSize),
+            deliveryPaise: getDeliveryFeePerStudent(groupSize, schedule),
             totalPaise: groupTotal,
             estimatedSavingsPaise: soloQuote.totalPaise - groupTotal,
           }

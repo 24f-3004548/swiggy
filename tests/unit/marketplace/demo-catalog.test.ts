@@ -1,3 +1,4 @@
+import { TISS_HUB_IDS } from "../../../src/lib/demo/fixture";
 import { describe, expect, it } from "vitest";
 import {
   DEMO_ITEMS,
@@ -52,6 +53,6 @@ describe("demo catalog", () => {
     first.restaurants[0].hubIds = [];
     const second = getDemoCatalog("gate-2")!;
     expect(second.items[0].pricePaise).toBe(12900);
-    expect(second.restaurants[0].hubIds).toEqual(["gate-2"]);
+    expect(second.restaurants[0].hubIds).toEqual(["gate-2", ...TISS_HUB_IDS]);
   });
 });

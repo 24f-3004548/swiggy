@@ -16,7 +16,24 @@
  *   POST   /api/notifications/:id/read           → 204
  */
 
-export type RoutinePreset = "morning_chai" | "lunch_break" | "post_gym" | "evening_snacks" | "midnight_hunger" | "custom";
+export type RoutinePreset =
+  | "morning_chai"
+  | "lunch_break"
+  | "post_gym"
+  | "evening_snacks"
+  | "dinner"
+  | "midnight_hunger"
+  | "custom";
+
+/** Illustrative default times for presets. Not official campus schedules. */
+export const PRESET_DEFAULT_TIMES: Record<Exclude<RoutinePreset, "custom">, string> = {
+  morning_chai: "08:30",
+  lunch_break: "13:00",
+  post_gym: "19:00",
+  evening_snacks: "17:00",
+  dinner: "20:00",
+  midnight_hunger: "23:00",
+};
 
 export type RoutineStatus = "active" | "paused";
 

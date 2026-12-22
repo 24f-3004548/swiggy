@@ -171,7 +171,7 @@ export function AdminDashboard() {
               aria-selected={effective === id}
               onClick={() => setDataset(id)}
               className={`h-10 rounded-lg px-4 text-[15px] font-medium transition-colors ${
-                effective === id ? "bg-background text-foreground shadow-sm" : "text-secondary hover:text-foreground"
+                effective === id ? "bg-raised text-foreground shadow-sm" : "text-secondary hover:text-foreground"
               }`}
             >
               {label}

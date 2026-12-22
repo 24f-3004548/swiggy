@@ -85,7 +85,11 @@ Apply the new migrations without resetting, then load the new seeds once:
 supabase migration up --local
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/campus-operations.sql
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/local-test-users.sql
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/tiss-scenario.sql
 ```
+
+After `supabase migration up`, regenerate and reload the catalog seed so the
+TISS campuses and hubs exist: `psql … -f supabase/seed.sql` (idempotent).
 
 Both seed files are idempotent. Re-running `campus-operations.sql` moves the
 DineTogether meals to the next seven campus days, which resets the
@@ -95,11 +99,14 @@ Test accounts (password `quad-local-test`) and their server-assigned roles:
 `admin@`, `moderator@`, `ambassador@` (Quad Demo Campus), `staff@` (Gate 2),
 `vendor@` (Midnight Biryani), `admin2@` and `staff2@` (Quad North Campus),
 `student.a@`–`student.c@` (Quad Demo Campus) and `student.d@` (Quad North Campus).
+TISS: `student.tiss@` (Main Campus · Main Gate), `student.tissnew@` (New Campus ·
+Hostel 5), `admin.tiss@` (both TISS campuses), `staff.tissmain@` and
+`staff.tissnew@` (one Main Gate each).
 
 Checks:
 
 ```bash
-supabase test db                                    # includes operations.test.sql
+supabase test db                                    # includes operations, tiss and profiles suites
 node supabase/scripts/operations-smoke.mjs http://localhost:3000   # races, roles, privacy (needs psql)
 ```
 

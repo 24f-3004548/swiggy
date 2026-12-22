@@ -8,6 +8,7 @@ import { useSocialResource } from "@/components/social/use-social-resource";
 import { StatePanel } from "@/components/ui/state-panel";
 import type { Hub } from "@/lib/demo/fixture";
 import { EventCard } from "./event-card";
+import { hubLabelById } from "@/lib/client/campus";
 
 export function DineTogetherView() {
   return (
@@ -26,13 +27,13 @@ function DineTogetherForHub({ hub }: { hub: Hub }) {
         title="DineTogether"
         intro={
           <>
-            Share a meal with other students near {hub.name}. Meals are hosted by your college, clubs or students at
+            Share a meal with other students near {hubLabelById(hub.id)}. Meals are hosted by your college, clubs or students at
             public cafés and dining halls. Join only what feels right, and leave any time.
           </>
         }
       />
       <SocialGate feature="DineTogether" skeleton={<SocialSkeleton label="Loading meals" />}>
-        {() => <MealLists hubName={hub.name} />}
+        {() => <MealLists hubName={hubLabelById(hub.id)} />}
       </SocialGate>
     </div>
   );

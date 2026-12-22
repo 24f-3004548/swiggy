@@ -82,7 +82,7 @@ export const REPORT_DETAILS_MAX = 1000;
 
 /** Only college and club hosts in this release; student hosting stays disabled. */
 export type HostKind = "college" | "club" | "student";
-export type VenueKind = "cafe" | "dining_hall" | "restaurant";
+export type VenueKind = "cafe" | "dining_hall" | "restaurant" | "outdoor";
 export type DineEventStatus = "upcoming" | "full" | "cancelled" | "ended";
 
 /** Only people who opted into Open Seat, as "First L.". Blocked people are omitted both ways. */
@@ -126,6 +126,7 @@ export const VENUE_KIND_LABEL: Record<VenueKind, string> = {
   cafe: "Café",
   dining_hall: "Dining hall",
   restaurant: "Restaurant",
+  outdoor: "Open-air venue",
 };
 
 export const REPORT_CATEGORY_LABEL: Record<ReportCategory, { label: string; hint: string }> = {

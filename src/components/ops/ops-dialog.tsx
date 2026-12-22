@@ -37,7 +37,7 @@ export function OpsDialog({ open, title, description, onClose, children, footer 
         if (open) onClose();
         returnFocus.current?.focus();
       }}
-      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-foreground/40 sm:m-auto sm:max-w-lg sm:rounded-2xl"
+      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-raised p-0 text-foreground backdrop:bg-(--color-scrim) sm:m-auto sm:max-w-lg sm:rounded-2xl"
     >
       <div className="px-5 pt-6 pb-2">
         <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">

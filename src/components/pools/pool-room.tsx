@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Info, Lock, ShieldCheck, TriangleAlert, WifiOff, X } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
+import { PoolTango } from "@/components/mascots/placements";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { RequireHub } from "@/components/marketplace/require-hub";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -196,7 +197,7 @@ function PoolRoom({ id, hub }: { id: string; hub: Hub }) {
           </h2>
 
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <ParticipantStack participants={pool.participants} capacity={pool.capacity} joined={pool.joined} size="lg" />
+            <ParticipantStack poolId={pool.id} participants={pool.participants} capacity={pool.capacity} joined={pool.joined} size="lg" />
             <p className="sm:text-right">
               <span
                 key={`count-${pool.participants}`}
@@ -219,8 +220,11 @@ function PoolRoom({ id, hub }: { id: string; hub: Hub }) {
               {formatRupees(pool.deliveryFeePaise)}
             </p>
             <Savings pool={pool} />
-            <div className="mt-6 w-full">
-              <FeeLadder participants={pool.participants} />
+            <div className="mt-6 flex w-full items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <FeeLadder participants={pool.participants} />
+              </div>
+              <PoolTango poolId={pool.id} feePaise={pool.deliveryFeePaise} className="hidden sm:block" />
             </div>
               </>
             ) : (

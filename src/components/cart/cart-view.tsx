@@ -1,5 +1,6 @@
 "use client";
 
+import { hubLabelById } from "@/lib/client/campus";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
@@ -51,7 +52,7 @@ function CartHeading({ demo, hub }: { demo: boolean; hub: Hub }) {
         {demo ? <DemoBadge label="Demo cart" /> : null}
       </h1>
       <p className="mt-1 text-[15px] text-secondary">
-        Pickup at {hub.name}. Each pickup hub keeps its own cart.
+        Pickup at {hubLabelById(hub.id)}. Each pickup hub keeps its own cart.
       </p>
     </header>
   );
@@ -92,7 +93,8 @@ export function CartForHub({ hub }: { hub: Hub }) {
         {recoveredNote}
         <StatePanel
           title="Your cart is empty"
-          body={`Add dishes from a restaurant that delivers to ${hub.name}.`}
+          artifact="takeaway-bag"
+          body={`Add dishes from a restaurant that delivers to ${hubLabelById(hub.id)}.`}
           action={{ label: "Explore food", href: "/explore" }}
         />
       </div>

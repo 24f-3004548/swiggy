@@ -25,6 +25,8 @@ export type Pool = {
   checkoutStatus?: CheckoutStatus | null;
   /** Per-student estimate if the viewer joins. Null unless the viewer can join now. */
   projectedFeePaise: number | null;
+  /** True for seeded demo pools whose participants are simulated. Label these as demo, never live. */
+  simulated?: boolean;
 };
 
 export type PoolCreate = {

@@ -100,3 +100,13 @@ Use this text wherever the photos are redistributed (for example, an About or cr
 - `egg-curry-rice`: “Egg curry Indian style.jpg” by Nayan j Nath, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), via Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Egg_curry_Indian_style.jpg. Cropped, resized and converted to WebP.
 - `chicken-thali`: “Bengali food.jpg” by Adrijarani, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), via Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Bengali_food.jpg. Cropped, resized and converted to WebP.
 - `jain-dal-khichdi`: “খিচুড়ি (Khichuri)-MA18.jpg” by Rajeeb Dutta, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), via Wikimedia Commons, https://commons.wikimedia.org/wiki/File:%E0%A6%96%E0%A6%BF%E0%A6%9A%E0%A7%81%E0%A6%A1%E0%A6%BC%E0%A6%BF_(Khichuri)-MA18.jpg. Cropped, resized and converted to WebP.
+
+## Character avatars
+
+The 12 illustrated characters in `src/components/ui/avatar.tsx` are original vector drawings made for Quad. They use no third-party assets and need no attribution. Each account gets one at random, fixed by its id; the browser demo picks one per browser. Other students in a pool are shown with characters chosen from the pool and seat number, so a character never identifies a person.
+
+## Mascots, artifacts and logo
+
+The five mascots (Momo, Tango, Chai, Bun and Baggy) in `src/components/mascots/`, both their Three.js models and their flat SVG fallbacks, are original work made for Quad. So are the ten campus artifacts in `src/components/artifacts/artifact.tsx`, the takeaway-handbag symbol and wordmark (`public/quad-bag.svg`, `src/components/shell/wordmark.tsx`) and the derived favicon, app and PWA icons (`src/app/favicon.ico`, `src/app/icon.svg`, `src/app/apple-icon.png`, `public/icon-*.png`). They are project-owned, use no third-party assets and need no attribution.
+
+The current identity is a transparent, container-free smiling handbag followed by the live-text wordmark "Swiggy Quad" ("Swiggy" in orange, "Quad" in the theme's foreground colour). The favicon at 16 px uses a bolder variant of the same drawing. It is an original mark for this independent prototype, not the official Swiggy logo. Provider attribution for live Swiggy listings is shown separately as "Powered by Swiggy".

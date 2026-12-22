@@ -2,7 +2,7 @@
  * Pure pool rules shared by the account API and A's browser demo simulation.
  * The database enforces the same rules transactionally for accounts.
  */
-import { getDeliveryFeePerStudent } from "@/lib/pricing";
+import { getDeliveryFeePerStudent, type FeeSchedule } from "@/lib/pricing";
 import type { Pool, PoolStatus } from "./types";
 
 export type PoolState = Omit<Pool, "deliveryFeePaise" | "projectedFeePaise">;
@@ -38,12 +38,12 @@ export function canJoin(pool: PoolState, viewer: ViewerContext, now: Date): bool
  * Adds fee estimates. The current fee applies only to live pools with members.
  * The projection is shown only when the viewer can actually join.
  */
-export function withFees(pool: PoolState, joinable: boolean): Pool {
+export function withFees(pool: PoolState, joinable: boolean, schedule?: FeeSchedule): Pool {
   const live = pool.status === "OPEN" || pool.status === "LOCKED";
   return {
     ...pool,
     deliveryFeePaise:
-      live && pool.participants > 0 ? getDeliveryFeePerStudent(pool.participants) : null,
-    projectedFeePaise: joinable ? getDeliveryFeePerStudent(pool.participants + 1) : null,
+      live && pool.participants > 0 ? getDeliveryFeePerStudent(pool.participants, schedule) : null,
+    projectedFeePaise: joinable ? getDeliveryFeePerStudent(pool.participants + 1, schedule) : null,
   };
 }

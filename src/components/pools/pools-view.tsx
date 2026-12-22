@@ -14,6 +14,7 @@ import type { Preferences } from "@/lib/demo/preferences";
 import { PoolCard } from "./pool-card";
 import { usePools } from "./pools-provider";
 import { usePoolMatches } from "./use-pool-matches";
+import { hubLabelById } from "@/lib/client/campus";
 
 export function PoolsSkeleton() {
   return (
@@ -51,7 +52,7 @@ function PoolsForHub({ hub, preferences }: { hub: Hub; preferences: Preferences 
           {simulated ? <DemoBadge label="Demo simulation" /> : null}
         </h1>
         <p className="mt-1 text-[15px] text-secondary">
-          Share one delivery to {hub.name}. Each student keeps a private cart.
+          Share one delivery to {hubLabelById(hub.id)}. Each student keeps a private cart.
         </p>
       </div>
       {membership ? null : (
@@ -108,7 +109,7 @@ function PoolsForHub({ hub, preferences }: { hub: Hub; preferences: Preferences 
       <PoolCard
         pool={m.pool}
         restaurantName={nameOf(m)}
-        hubName={hub.name}
+        hubName={hubLabelById(hub.id)}
         simulated={simulated}
         reasons={withReasons ? m.reasons : undefined}
         blockers={withReasons ? undefined : m.blockers}
@@ -140,7 +141,7 @@ function PoolsForHub({ hub, preferences }: { hub: Hub; preferences: Preferences 
                     (catalog.status === "ready" && catalog.restaurantsById.get(lockedMembership.restaurantId)?.name) ||
                     "Restaurant"
                   }
-                  hubName={hub.name}
+                  hubName={hubLabelById(hub.id)}
                   simulated={simulated}
                 />
               </li>
@@ -153,7 +154,8 @@ function PoolsForHub({ hub, preferences }: { hub: Hub; preferences: Preferences 
       {others.length === 0 && mine.length === 0 && !lockedMembership ? (
         <StatePanel
           title="No active pools at this hub."
-          body={`Start one and others ordering to ${hub.name} can join before it closes.`}
+          artifact="lunch-tray"
+          body={`Start one and others ordering to ${hubLabelById(hub.id)} can join before it closes.`}
           action={{ label: "Start a pool", href: "/pools/create" }}
           secondary={{ label: "See Campus Pulse", href: "/pulse" }}
         />
@@ -194,7 +196,7 @@ function PoolsForHub({ hub, preferences }: { hub: Hub; preferences: Preferences 
           {rest.length > 0 ? (
             <section aria-labelledby="other-pools-title">
               <h2 id="other-pools-title" className="text-xl font-semibold tracking-tight">
-                Other pools at {hub.name}
+                Other pools at {hubLabelById(hub.id)}
               </h2>
               <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{rest.map((m) => card(m, false))}</ul>
             </section>

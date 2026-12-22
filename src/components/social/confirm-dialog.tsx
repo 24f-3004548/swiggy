@@ -17,14 +17,14 @@ type Props = {
 };
 
 export const DIALOG_CLASS =
-  "m-0 mt-auto w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-foreground/40 sm:m-auto sm:max-w-md sm:rounded-2xl";
+  "m-0 mt-auto w-full max-w-none rounded-t-2xl bg-raised p-0 text-foreground backdrop:bg-(--color-scrim) sm:m-auto sm:max-w-md sm:rounded-2xl";
 
 export const PRIMARY_BUTTON =
   "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[15px] font-semibold text-background transition-colors hover:bg-foreground/85 active:bg-foreground/75 disabled:cursor-not-allowed disabled:opacity-60";
 export const SECONDARY_BUTTON =
   "inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border-strong px-5 text-[15px] font-semibold transition-colors hover:bg-elevated active:bg-surface disabled:cursor-not-allowed disabled:opacity-60";
 export const DESTRUCTIVE_BUTTON =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-error px-5 text-[15px] font-semibold text-white transition-colors hover:bg-error/90 active:bg-error/80 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-error px-5 text-[15px] font-semibold text-white dark:text-[#141414] transition-colors hover:bg-error/90 active:bg-error/80 disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Modal confirmation for consequential actions. Focus returns to the opener on close. */
 export function ConfirmDialog({

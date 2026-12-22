@@ -18,6 +18,27 @@ select * from no_plan();
 \set staff2 '''c2000000-0000-4000-8000-0000000000c2'''
 \set vendor '''e1000000-0000-4000-8000-0000000000e1'''
 
+-- Test-only readers (rolled back with the test). Students cannot read these
+-- tables directly, which is the point; the tests still need current versions.
+create schema quad_test;
+grant usage on schema quad_test to authenticated, anon;
+create function quad_test.version_of(p_table text, p_key text)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v integer;
+begin
+  execute format('select version from public.%I where %s = $1', p_table, case p_table
+    when 'social_profiles' then 'user_id::text'
+    when 'feature_flags' then 'campus_id || '':'' || key'
+    else 'id::text' end) into v using p_key;
+  return v;
+end;
+$$;
+create function quad_test.social_id_of(p_user uuid)
+returns uuid language sql security definer set search_path = '' as $$
+  select social_id from public.social_profiles where user_id = p_user
+$$;
+grant execute on all functions in schema quad_test to authenticated;
+
 create temporary table ids (name text primary key, id text) on commit drop;
 grant all on ids to authenticated, anon;
 
@@ -90,11 +111,11 @@ values
    now() + interval '2 hours 15 minutes', now() + interval '2 hours 30 minutes', 3, 2);
 
 select pg_temp.as_user(:a);
-select ok(jsonb_array_length(public.list_slots('gate-2', 'campus-dosa-co', quad_private.campus_today() + 1) -> 'slots') > 0,
+select ok(jsonb_array_length(public.list_slots('gate-2', 'campus-dosa-co', (now() at time zone 'Asia/Kolkata')::date + 1) -> 'slots') > 0,
   'tomorrow''s windows are generated on first read');
-select throws_ok($$ select public.list_slots('gate-2', 'campus-dosa-co', quad_private.campus_today() + 9) $$, 'QA400', null,
+select throws_ok($$ select public.list_slots('gate-2', 'campus-dosa-co', (now() at time zone 'Asia/Kolkata')::date + 9) $$, 'QA400', null,
   'dates beyond seven days are rejected');
-select throws_ok($$ select public.list_slots('hostel-b', 'campus-dosa-co', quad_private.campus_today()) $$, 'QA423', null,
+select throws_ok($$ select public.list_slots('hostel-b', 'campus-dosa-co', (now() at time zone 'Asia/Kolkata')::date) $$, 'QA423', null,
   'a restaurant that does not serve the hub has no windows');
 insert into ids values ('req_r1', gen_random_uuid()::text);
 insert into ids select 'r1', public.reserve_window('00000000-0000-4000-8000-0000000000f1', 'gate-2', 'campus-dosa-co',
@@ -141,7 +162,7 @@ reset role;
 select pg_temp.as_user(:admin);
 select is(
   public.delay_window('00000000-0000-4000-8000-0000000000f1', 20, 'Kitchen rush',
-    (select version from public.service_windows where id = '00000000-0000-4000-8000-0000000000f1'), gen_random_uuid()) ->> 'status',
+    quad_test.version_of('service_windows', ('00000000-0000-4000-8000-0000000000f1')::text), gen_random_uuid()) ->> 'status',
   'delayed', 'an admin delays the window');
 reset role;
 select is((select proposed_window_id from public.scheduled_reservations where id = (select id::uuid from ids where name = 'r1')),
@@ -160,7 +181,7 @@ select throws_ok($$ select public.respond_reservation((select id::uuid from ids 
   'QA409', null, 'a stale version is rejected');
 select is(
   public.respond_reservation((select id::uuid from ids where name = 'r1'), true,
-    (select version from public.scheduled_reservations where id = (select id::uuid from ids where name = 'r1')),
+    quad_test.version_of('scheduled_reservations', ((select id::uuid from ids where name = 'r1'))::text),
     gen_random_uuid()) -> 'reservation' -> 'slot' ->> 'id',
   '00000000-0000-4000-8000-0000000000f2', 'accepting moves the reservation into the held window');
 reset role;
@@ -169,7 +190,7 @@ select is((select reserved from public.service_windows where id = '00000000-0000
 select pg_temp.as_user(:a);
 select is(
   public.cancel_reservation((select id::uuid from ids where name = 'r1'),
-    (select version from public.scheduled_reservations where id = (select id::uuid from ids where name = 'r1')),
+    quad_test.version_of('scheduled_reservations', ((select id::uuid from ids where name = 'r1'))::text),
     gen_random_uuid()) -> 'reservation' ->> 'status',
   'cancelled', 'the student cancels before preparation');
 reset role;
@@ -187,13 +208,13 @@ insert into ids select 'r2', public.reserve_window('00000000-0000-4000-8000-0000
 reset role;
 select pg_temp.as_user(:admin);
 select lives_ok($$ select public.delay_window('00000000-0000-4000-8000-0000000000f1', 30, 'Gas outage',
-  (select version from public.service_windows where id = '00000000-0000-4000-8000-0000000000f1'), gen_random_uuid()) $$,
+  quad_test.version_of('service_windows', ('00000000-0000-4000-8000-0000000000f1')::text), gen_random_uuid()) $$,
   'a second delay proposes again');
 reset role;
 select pg_temp.as_user(:c);
 select is(
   public.respond_reservation((select id::uuid from ids where name = 'r2'), false,
-    (select version from public.scheduled_reservations where id = (select id::uuid from ids where name = 'r2')),
+    quad_test.version_of('scheduled_reservations', ((select id::uuid from ids where name = 'r2'))::text),
     gen_random_uuid()) -> 'reservation' ->> 'status',
   'cancelled', 'declining cancels the reservation');
 reset role;
@@ -213,7 +234,7 @@ update public.service_windows
   where id = '00000000-0000-4000-8000-0000000000f2';
 select pg_temp.as_user(:b);
 select throws_ok($$ select public.cancel_reservation((select id::uuid from ids where name = 'r3'),
-    (select version from public.scheduled_reservations where id = (select id::uuid from ids where name = 'r3')), gen_random_uuid()) $$,
+    quad_test.version_of('scheduled_reservations', ((select id::uuid from ids where name = 'r3'))::text), gen_random_uuid()) $$,
   'QA456', null, 'a reservation being prepared cannot be cancelled');
 select ok(public.get_reservation((select id::uuid from ids where name = 'r3')) -> 'reservation' ->> 'pickupCode' ~ '^[0-9]{6}$',
   'the owner sees a six-digit code once the window opens');
@@ -232,7 +253,7 @@ select throws_ok($$ select public.update_routine((select id::uuid from ids where
   'QA400', null, 'unknown routine fields are rejected');
 reset role;
 select pg_temp.as_user(:b);
-select throws_ok($$ select public.skip_routine((select id::uuid from ids where name = 'rt1'), quad_private.campus_today() + 1, true, 1, gen_random_uuid()) $$,
+select throws_ok($$ select public.skip_routine((select id::uuid from ids where name = 'rt1'), (now() at time zone 'Asia/Kolkata')::date + 1, true, 1, gen_random_uuid()) $$,
   'QA460', null, 'another student cannot change the routine');
 reset role;
 
@@ -258,21 +279,21 @@ select pg_temp.as_user(:a);
 select is(public.get_social_settings() ->> 'discoverable', 'false', 'discovery is opt-in');
 select ok(jsonb_array_length(public.list_dining_events('gate-2') -> 'events') > 0, 'meals are listed at the hub');
 select public.update_social_settings('{"discoverable": true, "openSeatVisible": true, "showInCircles": true}',
-  (select version from public.social_profiles where user_id = :a), gen_random_uuid());
+  quad_test.version_of('social_profiles', (:a)::text), gen_random_uuid());
 select public.join_dining_event('gate-2-lunch-d1', gen_random_uuid());
 select public.circle_action('green-plates', 'gate-2', 'join', gen_random_uuid());
 reset role;
 
 select pg_temp.as_user(:b);
 select public.update_social_settings('{"discoverable": true, "openSeatVisible": true}',
-  (select version from public.social_profiles where user_id = :b), gen_random_uuid());
+  quad_test.version_of('social_profiles', (:b)::text), gen_random_uuid());
 select is(
   public.get_dining_event('gate-2-lunch-d1') -> 'event' -> 'openSeat' -> 'attendees' -> 0 ->> 'displayName', 'Aarav S.',
   'an opted-in attendee appears as First L.');
 select ok(
   (public.get_dining_event('gate-2-lunch-d1')::text) !~ '(a0000000|student\.a|@quad\.test)',
   'no account ids or emails appear in event data');
-select public.block_person((select social_id from public.social_profiles where user_id = :a), gen_random_uuid());
+select public.block_person(quad_test.social_id_of(:a), gen_random_uuid());
 select is(jsonb_array_length(public.get_dining_event('gate-2-lunch-d1') -> 'event' -> 'openSeat' -> 'attendees'), 0,
   'a blocked person is hidden from the blocker');
 reset role;
@@ -281,19 +302,19 @@ select public.join_dining_event('chai-circle-d1', gen_random_uuid());
 reset role;
 select pg_temp.as_user(:c);
 select public.update_social_settings('{"discoverable": true, "openSeatVisible": true}',
-  (select version from public.social_profiles where user_id = :c), gen_random_uuid());
+  quad_test.version_of('social_profiles', (:c)::text), gen_random_uuid());
 select public.join_dining_event('gate-2-lunch-d1', gen_random_uuid());
 reset role;
 select pg_temp.as_user(:a);
 select is(jsonb_array_length(public.get_dining_event('gate-2-lunch-d1') -> 'event' -> 'openSeat' -> 'attendees'), 1,
   'others still appear');
-select public.update_social_settings('{"discoverable": false}', (select version from public.social_profiles where user_id = :a), gen_random_uuid());
+select public.update_social_settings('{"discoverable": false}', quad_test.version_of('social_profiles', (:a)::text), gen_random_uuid());
 reset role;
 select pg_temp.as_user(:c);
 select is(jsonb_array_length(public.get_dining_event('gate-2-lunch-d1') -> 'event' -> 'openSeat' -> 'attendees'), 0,
   'withdrawing visibility removes a person from every listing at once');
-select is(quad_private.circle_count('green-plates'), null, 'circle counts below three are suppressed');
 reset role;
+select is(quad_private.circle_count('green-plates'), null, 'circle counts below three are suppressed');
 
 -- Capacity, cross-campus and the flag.
 update public.dining_events set capacity = 2 where id = 'gate-2-lunch-d1';
@@ -329,7 +350,7 @@ select is((public.list_reports('open', 1) ->> 'total')::int, 1, 'the campus mode
 select ok((public.get_report((select id::uuid from ids where name = 'rep1')))::text !~ 'a0000000', 'the reporter is not identified');
 select is(
   public.update_report((select id::uuid from ids where name = 'rep1'), 'resolved', 'Spoke to the organisers',
-    (select version from public.social_reports where id = (select id::uuid from ids where name = 'rep1')), gen_random_uuid()) ->> 'status',
+    quad_test.version_of('social_reports', ((select id::uuid from ids where name = 'rep1'))::text), gen_random_uuid()) ->> 'status',
   'resolved', 'a moderator resolves the report');
 select is(jsonb_array_length(public.get_report((select id::uuid from ids where name = 'rep1')) -> 'audit'), 3,
   'creation, status and note changes are audited');
@@ -433,9 +454,9 @@ reset role;
 select pg_temp.as_user(:admin);
 select is((public.admin_list('hubs', null, null, null, null, 1, 20) ->> 'total')::int, 2, 'admins list only their campus''s hubs');
 select throws_ok($$ select public.admin_update('hubs', 'gate-2', '{"campusId": "quad-north-campus"}',
-  (select version from public.campus_hubs where id = 'gate-2'), gen_random_uuid()) $$, 'QA400', null, 'non-editable fields are rejected');
+  quad_test.version_of('campus_hubs', ('gate-2')::text), gen_random_uuid()) $$, 'QA400', null, 'non-editable fields are rejected');
 select is(public.admin_update('flags', 'quad-demo-campus:staff_pickup', '{"status": "on"}',
-  (select version from public.feature_flags where campus_id = 'quad-demo-campus' and key = 'staff_pickup'), gen_random_uuid()) ->> 'status',
+  quad_test.version_of('feature_flags', 'quad-demo-campus:staff_pickup'), gen_random_uuid()) ->> 'status',
   'on', 'an admin turns on staff pickup');
 select throws_ok($$ select public.admin_create_fee_rule(null, 'Bad', '[1000, 2000, 0, 0]', now(), gen_random_uuid()) $$, 'QA400', null,
   'fee schedules that increase are rejected');

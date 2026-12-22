@@ -112,7 +112,8 @@ export function syntheticAnalytics(range: AnalyticsRange, now = new Date()): Ana
     };
   });
   const orders = Math.round(48 * scale);
-  const hubs = DEMO_CAMPUSES[0].hubs;
+  const campus = DEMO_CAMPUSES[0];
+  const hubs = campus.hubs;
   return {
     dataset: "synthetic",
     range,
@@ -149,7 +150,7 @@ export function syntheticAnalytics(range: AnalyticsRange, now = new Date()): Ana
       name: restaurant.name,
       orders: Math.round(orders * [0.31, 0.22, 0.18, 0.12, 0.09][index]),
     })),
-    hubs: [{ hubId: hubs[0].id, name: hubs[0].name, orders }],
+    hubs: [{ hubId: hubs[0].id, name: campus.shortName ? `${campus.shortName} · ${hubs[0].name}` : hubs[0].name, orders }],
     suppressedBelow: ANALYTICS_SUPPRESS_BELOW,
   };
 }

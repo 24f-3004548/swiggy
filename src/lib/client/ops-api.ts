@@ -156,7 +156,7 @@ export const OPS_DEMO_EVENT = "quad:ops-demo-change";
 type AdminTables = { [E in AdminEntity]: AdminRowMap[E][] };
 
 type DemoState = {
-  v: 2;
+  v: 3;
   seededAt: string;
   admin: AdminTables;
   audit: AuditRow[];
@@ -202,7 +202,7 @@ function seed(now: number): DemoState {
   const startsAt = (minutesAhead: number) => new Date(now + minutesAhead * 60_000).toISOString();
   const bag = (b: Omit<Bag, "version" | "kind"> & { kind?: Bag["kind"] }): Bag => ({ kind: "pool", version: 1, ...b });
   return {
-    v: 2,
+    v: 3,
     seededAt: at(0),
     admin: {
       campuses: [
@@ -215,18 +215,18 @@ function seed(now: number): DemoState {
         row({ id: "library-steps", campusId: CAMPUS.id, campusName: CAMPUS.name, name: "Library Steps", status: "paused" as const, accessible: true, bagCapacity: 20 }),
       ],
       restaurants: [
-        row({ id: "midnight-biryani", name: "Midnight Biryani", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 22 }),
-        row({ id: "campus-dosa-co", name: "Campus Dosa Co.", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 14 }),
-        row({ id: "night-owl-rolls", name: "Night Owl Rolls", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 12 }),
-        row({ id: "green-tiffin", name: "Green Tiffin", campusName: CAMPUS.name, status: "paused" as const, prepMinutes: 10 }),
-        row({ id: "momo-junction", name: "Momo Junction", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 16 }),
-        row({ id: "tapri-chai-corner", name: "Tapri Chai Corner", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 6 }),
-        row({ id: "sweet-tooth", name: "Sweet Tooth", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 5 }),
-        row({ id: "desi-thali-house", name: "Desi Thali House", campusName: CAMPUS.name, status: "offboarded" as const, prepMinutes: 20 }),
+        row({ id: `${CAMPUS.id}:midnight-biryani`, restaurantId: "midnight-biryani", campusId: CAMPUS.id, homeCampus: true, name: "Midnight Biryani", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 22 }),
+        row({ id: `${CAMPUS.id}:campus-dosa-co`, restaurantId: "campus-dosa-co", campusId: CAMPUS.id, homeCampus: true, name: "Campus Dosa Co.", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 14 }),
+        row({ id: `${CAMPUS.id}:night-owl-rolls`, restaurantId: "night-owl-rolls", campusId: CAMPUS.id, homeCampus: true, name: "Night Owl Rolls", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 12 }),
+        row({ id: `${CAMPUS.id}:green-tiffin`, restaurantId: "green-tiffin", campusId: CAMPUS.id, homeCampus: true, name: "Green Tiffin", campusName: CAMPUS.name, status: "paused" as const, prepMinutes: 10 }),
+        row({ id: `${CAMPUS.id}:momo-junction`, restaurantId: "momo-junction", campusId: CAMPUS.id, homeCampus: true, name: "Momo Junction", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 16 }),
+        row({ id: `${CAMPUS.id}:tapri-chai-corner`, restaurantId: "tapri-chai-corner", campusId: CAMPUS.id, homeCampus: true, name: "Tapri Chai Corner", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 6 }),
+        row({ id: `${CAMPUS.id}:sweet-tooth`, restaurantId: "sweet-tooth", campusId: CAMPUS.id, homeCampus: true, name: "Sweet Tooth", campusName: CAMPUS.name, status: "live" as const, prepMinutes: 5 }),
+        row({ id: `${CAMPUS.id}:desi-thali-house`, restaurantId: "desi-thali-house", campusId: CAMPUS.id, homeCampus: true, name: "Desi Thali House", campusName: CAMPUS.name, status: "offboarded" as const, prepMinutes: 20 }),
       ],
       "fee-rules": [
-        row({ id: "fee-default", name: "Default pooled ladder", campusName: CAMPUS.name, status: "active" as const, schedulePaise: [4000, 2000, 1000, 0] as [number, number, number, number], effectiveFrom: at(60 * 24 * 30) }),
-        row({ id: "fee-exam-week", name: "Exam week trial", campusName: CAMPUS.name, status: "draft" as const, schedulePaise: [3000, 1500, 500, 0] as [number, number, number, number], effectiveFrom: at(-60 * 24 * 7) }),
+        row({ id: `${CAMPUS.id}:fee-default`, restaurantId: "fee-default", campusId: CAMPUS.id, homeCampus: true, name: "Default pooled ladder", campusName: CAMPUS.name, status: "active" as const, schedulePaise: [4000, 2000, 1000, 0] as [number, number, number, number], effectiveFrom: at(60 * 24 * 30) }),
+        row({ id: `${CAMPUS.id}:fee-exam-week`, restaurantId: "fee-exam-week", campusId: CAMPUS.id, homeCampus: true, name: "Exam week trial", campusName: CAMPUS.name, status: "draft" as const, schedulePaise: [3000, 1500, 500, 0] as [number, number, number, number], effectiveFrom: at(-60 * 24 * 7) }),
       ],
       flags: [
         row({ id: "food-guide", key: "food_guide", description: "Food Guide search and suggestions", status: "on" as const, rolloutPercent: 100, campusName: CAMPUS.name }),
@@ -296,7 +296,7 @@ function readState(scope: string): DemoState {
     const raw = window.localStorage.getItem(storageKey(scope));
     if (raw) {
       const parsed = JSON.parse(raw) as DemoState;
-      if (parsed && parsed.v === 2 && parsed.admin && parsed.bags) return parsed;
+      if (parsed && parsed.v === 3 && parsed.admin && parsed.bags) return parsed;
     }
   } catch {
     // Blocked or corrupt storage: start from the seed.
@@ -799,11 +799,21 @@ export function createDemoOpsAdapter({ scope, roles: held }: DemoOpsOptions): Op
             .reduce((sum, b) => sum + b.items.reduce((s, i) => s + i.quantity, 0), 0);
           const windows = state.admin.capacity
             .filter((c) => c.restaurantName === name)
-            .map((c) => ({ id: c.id, window: c.window, hubName: c.hubName, reservedOrders: suppress(c.reserved), estimatedPrepMinutes: Math.max(5, Math.round(c.reserved * 2.2)) }));
+            .map((c) => ({
+              id: c.id,
+              capacityRowId: c.id,
+              version: c.version,
+              delayMinutes: c.delayMinutes,
+              window: c.window,
+              hubName: c.hubName,
+              reservedOrders: suppress(c.reserved),
+              estimatedPrepMinutes: Math.max(5, Math.round(c.reserved * 2.2)),
+            }));
           return {
             generatedAt: new Date().toISOString(),
             suppressedBelow: SUPPRESS_BELOW,
-            windows: [...windows, { id: `${id}-hostel`, window: "13:00–13:15", hubName: "Hostel B Lobby", reservedOrders: suppress(2), estimatedPrepMinutes: 10 }],
+            // Every window maps to a capacity row so the vendor can report a delay on it.
+            windows,
             pooled: [
               { hubName: "Gate 2", openPools: suppress(4), pooledItems: suppress(11) },
               { hubName: "Hostel B Lobby", openPools: suppress(1), pooledItems: suppress(2) },

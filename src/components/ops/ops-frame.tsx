@@ -41,6 +41,11 @@ export function OpsFrame({ area, defaultRole, demoRoles, allowedRoles, title, de
         </div>
         {ops.status === "ready" && ops.demo ? (
           <DemoRoleSwitcher role={ops.demoRole} roles={demoRoles} onChange={ops.setDemoRole} />
+        ) : ops.status === "loading" ? (
+          // Reserve the switcher's box until we know the mode, so the page doesn't jump (CLS).
+          <div aria-hidden="true" inert className="invisible w-full sm:w-auto">
+            <DemoRoleSwitcher role={defaultRole} roles={demoRoles} onChange={() => {}} />
+          </div>
         ) : null}
       </header>
       {nav}

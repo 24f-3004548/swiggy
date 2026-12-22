@@ -40,6 +40,8 @@ export type Session = {
   roles?: OpsRole[];
   /** Campuses, hubs and restaurants the operator roles cover. Null for students and signed-out sessions. */
   scope?: OpsScope | null;
+  /** Set only by the student in their profile; null in demo mode, signed out, or when unset. */
+  displayName?: string | null;
 };
 
 /** Body of PUT /api/cart. Prices are never accepted from the client. */
@@ -109,6 +111,18 @@ export type ApiErrorCode =
   | "unknown_batch"
   | "invalid_transition"
   | "unknown_notification"
+  // Swiggy discovery (#4)
+  | "swiggy_not_connected"
+  | "swiggy_expired"
+  | "swiggy_unavailable"
+  | "location_unavailable"
   | "internal_error";
 
-export type ApiError = { error: { code: ApiErrorCode; message: string } };
+export type ApiError = {
+  error: {
+    code: ApiErrorCode;
+    message: string;
+    /** Present on 429 responses from Swiggy discovery, mirroring the Retry-After header. */
+    retryAfterSeconds?: number;
+  };
+};

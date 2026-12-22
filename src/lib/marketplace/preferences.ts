@@ -17,6 +17,8 @@ const preferencesSchema = z.strictObject({
     .int()
     .refine((value) => BUDGET_OPTIONS_PAISE.includes(value))
     .nullable(),
+  language: z.enum(["en", "hi", "hinglish"]).nullable().optional(),
+  theme: z.enum(["light", "dark", "system"]).nullable().optional(),
 });
 
 /** Parses untrusted Preferences. Campus and hub existence is checked by the database. */

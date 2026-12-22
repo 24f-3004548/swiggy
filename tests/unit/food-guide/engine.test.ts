@@ -241,6 +241,16 @@ describe("providers", () => {
     });
   });
 
+  it("never uses a shared Swiggy token: signed-out searches report live listings as unconfigured", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await ask("biryani", {
+      env: { SWIGGY_MCP_URL: "https://mcp.swiggy.com/food", SWIGGY_MCP_TOKEN: "shared-token", SWIGGY_TOKEN_KEY: Buffer.alloc(32, 1).toString("base64") },
+    });
+    expect(response).toMatchObject({ providers: { swiggyMcp: "unconfigured" }, liveListings: [], source: "demo" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("can be forced to fail for tests", async () => {
     const response = await ask("biryani", { env: { FOOD_GUIDE_FORCE_PROVIDER_FAILURE: "1", SARVAM_API_KEY: "sk_test" } });
     expect(response).toMatchObject({

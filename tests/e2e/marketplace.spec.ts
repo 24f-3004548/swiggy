@@ -43,19 +43,21 @@ async function switchHub(page: Page, hubName: RegExp) {
 }
 
 test.describe("demo, integrated", () => {
-  test("first visit: navigation reaches every destination", async ({ page }) => {
+  test("first visit: navigation reaches every destination", async ({ page, isMobile }) => {
     await page.goto("/");
-    await expect(main(page).getByRole("link", { name: "Set up campus" })).toBeVisible();
+    await expect(main(page).getByRole("link", { name: /Set up campus manually/ })).toBeVisible();
+    // Desktop: sidebar with Settings under Personal. Mobile: bottom bar ending in Profile.
     const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-    for (const name of ["Home", "Explore", "Food Guide", "Pools", "Account"]) {
-      await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+    const profile = isMobile ? "Profile" : "Settings";
+    for (const name of ["Home", "Explore", "Food Guide", isMobile ? "Pools" : "Smart Pools", profile]) {
+      await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     }
+    await expect(nav.getByRole("link", { name: /^Account/ })).toHaveCount(0);
     await expect(page.getByRole("banner").getByRole("link", { name: /^Cart/ })).toBeVisible();
     await nav.getByRole("link", { name: /^Explore/ }).click();
     await expect(main(page).getByRole("heading", { name: "Choose a campus and pickup hub" })).toBeVisible();
-    await nav.getByRole("link", { name: /^Account/ }).click();
-    await expect(main(page).getByRole("heading", { level: 1, name: /Demo mode/ })).toBeVisible();
-    await expect(main(page).getByRole("link", { name: "Continue in demo mode" })).toBeVisible();
+    await nav.getByRole("link", { name: profile, exact: true }).click();
+    await expect(main(page).getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   });
 
   test("home lists hub restaurants and keeps the Gate 2 preview", async ({ page }) => {
@@ -70,6 +72,52 @@ test.describe("demo, integrated", () => {
     await expect(page).toHaveURL(/\/explore\?category=Rolls/);
     await expect(main(page).getByRole("article", { name: "Night Owl Rolls" })).toBeVisible();
     await expect(main(page).getByRole("article", { name: "Green Tiffin" })).toHaveCount(0);
+  });
+
+  test("home leads with food rails, pools and a lunch suggestion", async ({ page }) => {
+    await seedHub(page);
+    await page.goto("/");
+    const popular = main(page).getByRole("region", { name: /Popular at Gate 2/ });
+    await expect(popular.getByRole("listitem")).not.toHaveCount(0);
+    const firstImage = popular.locator("img").first();
+    await expect
+      .poll(() => firstImage.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(main(page).getByRole("region", { name: /Meals under ₹150/ })).toContainText("est. total");
+    await expect(main(page).getByRole("link", { name: /Lunch between lectures|Planning tomorrow/ })).toHaveAttribute(
+      "href",
+      /\/zero-wait\?hub=gate-2&time=13:00/,
+    );
+    await expect(main(page).getByRole("heading", { name: /Pools at Gate 2/ })).toBeVisible();
+  });
+
+  test("TISS hubs show campus context on Home", async ({ page }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ version: 1, campusId: "tiss-main", hubId: "tiss-main-gate", dietary: null, budgetPaise: null }),
+      );
+    }, PREFERENCES_KEY);
+    await page.goto("/");
+    await expect(main(page).getByRole("link", { name: /Pickup at Main Campus · Main Gate/ })).toBeVisible();
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(/What’s cooking at TISS\?|Lunch before your next lecture/);
+    await expect(main(page).getByRole("link", { name: /Explore New Campus/ })).toHaveAttribute("href", "/campus?hub=tiss-new-gate");
+    await expect(main(page).getByRole("heading", { name: /Restaurants at Main Campus · Main Gate/ })).toBeVisible();
+  });
+
+  test("a hub without restaurants offers labelled demo browsing and a switch", async ({ page }) => {
+    await seedHub(page, "hostel-b");
+    await page.goto("/");
+    await expect(main(page).getByRole("heading", { name: "No active pools at this hub" })).toBeVisible();
+    const browse = main(page).getByRole("region", { name: /Browse Gate 2.s menu/ });
+    await expect(browse).toContainText("Demo browsing");
+    await expect(browse.getByRole("listitem")).not.toHaveCount(0);
+    // Nothing here is orderable from Hostel B: no product articles or add buttons.
+    await expect(main(page).getByRole("article")).toHaveCount(0);
+    await expect(main(page).getByRole("link", { name: "Choose another hub" })).toBeVisible();
+    await main(page).getByRole("button", { name: "Switch to Gate 2" }).click();
+    await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(main(page).getByRole("link", { name: /Pickup at Gate 2/ })).toBeVisible();
   });
 
   test("project-owned food images load on home, explore, menus and cart", async ({ page }) => {
@@ -398,7 +446,9 @@ test.describe("account, mocked", () => {
     );
 
     await page.goto("/");
-    await expect(main(page).getByRole("heading", { name: "Sign in to see food at your campus" })).toBeVisible();
+    // Signed out: the entry offers Quick Demo and sign-in.
+    await expect(main(page).getByRole("button", { name: /Start Quick Demo/ })).toBeVisible();
+    await expect(main(page).getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", "/login#sign-in");
 
     await page.goto("/login?next=/explore");
     await expect(main(page).getByRole("link", { name: "Continue in demo mode" })).toHaveCount(0);
@@ -417,7 +467,7 @@ test.describe("account, mocked", () => {
     await page.goto("/login");
     await main(page).getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/");
-    await expect(main(page).getByRole("heading", { name: "Sign in to see food at your campus" })).toBeVisible();
+    await expect(main(page).getByRole("button", { name: /Start Quick Demo/ })).toBeVisible();
   });
 
   test("login ignores off-site redirects", async ({ page }) => {
