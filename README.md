@@ -118,3 +118,9 @@ Playwright builds the production app and exercises desktop and mobile layouts. T
 ## Project notes
 
 [Product context](context.md) · [Design guide](design.md) · [Implementation roadmap](implementation-plan.md) · [Work plan](work-plan.md) · [Contributor instructions](AGENTS.md)
+
+## GitHub checks
+
+[Quad CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. The app job runs lint, type checks, unit tests and Playwright against a production build in demo mode. A separate job starts a disposable Supabase stack, applies migrations and seeds, and runs the database tests.
+
+Neither job needs hosted credentials. Keep the local test accounts and seed data out of production. Vercel deployment is configured separately by the repository owner.
