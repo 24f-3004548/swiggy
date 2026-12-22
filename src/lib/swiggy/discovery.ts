@@ -49,8 +49,6 @@ const optionalText = (max = 300) => z.string().trim().max(max).nullish();
 const id = z.union([z.string().trim().min(1).max(100), z.number().int()]).nullish();
 const finite = z.number().finite().nullish();
 
-const envelopeSchema = z.object({ success: z.boolean(), data: z.unknown().optional(), message: z.string().nullish() }).loose();
-
 const restaurantSchema = z
   .object({
     id,
@@ -105,6 +103,29 @@ const menuItemSchema = z
   })
   .loose();
 
+const flatMenuCategorySchema = z
+  .object({
+    title: text(),
+    items: z.array(z.unknown()),
+    hasMoreItems: z.boolean().nullish(),
+  })
+  .loose();
+const nestedMenuCategorySchema = z
+  .object({
+    title: text(),
+    subcategories: z.array(
+      z
+        .object({
+          title: text(),
+          items: z.array(z.unknown()),
+          hasMoreItems: z.boolean().nullish(),
+        })
+        .loose(),
+    ),
+  })
+  .loose();
+const menuCategorySchema = z.union([flatMenuCategorySchema, nestedMenuCategorySchema]);
+
 const menuDataSchema = z
   .object({
     restaurant: z
@@ -116,7 +137,7 @@ const menuDataSchema = z
         slaString: optionalText(100),
       })
       .loose(),
-    categories: z.array(z.object({ title: text(), items: z.array(z.unknown()), hasMoreItems: z.boolean().nullish() }).loose()),
+    categories: z.array(menuCategorySchema),
     page: z.number().int().nonnegative().nullish(),
     hasMore: z.boolean().nullish(),
   })
@@ -209,13 +230,28 @@ function nextOffset(value: string | number | null | undefined): string | number 
 // ---------------------------------------------------------------------------
 // Calls
 
-/** Reads the `{success, data}` envelope. A failure or unexpected shape is an error, never empty data. */
-export function readEnvelope(result: McpCallResult): unknown {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNestedMenuCategory(
+  category: z.infer<typeof menuCategorySchema>,
+): category is z.infer<typeof nestedMenuCategorySchema> {
+  return nestedMenuCategorySchema.safeParse(category).success;
+}
+
+/** Reads structured tool data or a JSON-envelope fallback without treating failures as empty results. */
+function readToolData(result: McpCallResult): unknown {
   if (result.isError) throw new ProviderError("server");
-  const parsed = envelopeSchema.safeParse(payloadOf(result));
-  if (!parsed.success) throw new ProviderError("invalid_response");
-  if (!parsed.data.success) throw new ProviderError("server");
-  return parsed.data.data;
+  const payload = payloadOf(result);
+  if (!isRecord(payload)) throw new ProviderError("invalid_response");
+  if (payload.success === false) throw new ProviderError("server");
+  if (payload.success === true && "data" in payload) {
+    const siblings = Object.fromEntries(Object.entries(payload).filter(([key]) => !["success", "message", "data"].includes(key)));
+    if (payload.data === undefined) return siblings;
+    return isRecord(payload.data) ? { ...siblings, ...payload.data } : payload.data;
+  }
+  return payload;
 }
 
 function offsetArg(raw: string | number | null | undefined, inputSchema: unknown): string | number | undefined {
@@ -261,12 +297,17 @@ export async function callSwiggyTool({ userId, auth, tool, args, env = process.e
       const tools = await session.listTools();
       const definition = tools.find((candidate) => candidate.name === tool);
       const input = args(definition?.inputSchema);
-      const check = checkReadOnlyTool(tools, tool, Object.keys(input));
+      const check = checkReadOnlyTool(
+        tools,
+        tool,
+        Object.keys(input),
+        tool === "get_restaurant_menu" ? { addressId: ["latitude", "longitude"] } : undefined,
+      );
       if (!check.ok) {
         console.warn(`[swiggy-mcp] refused ${tool}: ${check.reason}`);
         throw new ProviderError("unavailable");
       }
-      return readEnvelope(await session.callTool(tool, input, SWIGGY_CALL_TIMEOUT_MS));
+      return readToolData(await session.callTool(tool, input, SWIGGY_CALL_TIMEOUT_MS));
     } catch (error) {
       if (error instanceof ProviderError && error.kind === "unauthorized") {
         logProviderFailure("swiggy-mcp", error);
@@ -370,6 +411,14 @@ export async function getRestaurantMenu(input: ListingInput & { restaurantId: st
   if (!parsed.success) return invalid();
   const restaurant = parsed.data.restaurant;
   const restaurantRef = { providerId: String(restaurant.id), name: restaurant.name };
+  const categories = parsed.data.categories.flatMap((category) =>
+    isNestedMenuCategory(category)
+      ? category.subcategories.map((subcategory) => ({
+          ...subcategory,
+          title: `${category.title} / ${subcategory.title}`,
+        }))
+      : [category],
+  );
   return {
     ...provenance(input.location, (input.deps?.now ?? (() => new Date()))()),
     restaurant: {
@@ -379,7 +428,7 @@ export async function getRestaurantMenu(input: ListingInput & { restaurantId: st
       isOpen: restaurant.isOpen ?? null,
       deliveryTime: restaurant.slaString || null,
     },
-    categories: parsed.data.categories.map((category) => ({
+    categories: categories.map((category) => ({
       title: category.title,
       dishes: parseEach(menuItemSchema, category.items, MAX_DISHES).map(
         (item): SwiggyDish => ({

@@ -58,13 +58,13 @@ export function DiscoverView() {
   const { markState } = swiggy;
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !submitted.trim()) return;
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- show progress for the new request
     setListing({ kind: "loading" });
-    swiggyApi.restaurants(activeCampus, submitted, null, abort.signal).then(
+    swiggyApi.restaurants(activeCampus, submitted.trim(), null, abort.signal).then(
       (data) => setListing({ kind: "ready", data }),
       (error: unknown) => {
         if (error instanceof ApiError && error.code === "aborted") return;
@@ -127,7 +127,9 @@ export function DiscoverView() {
               className="flex min-w-0 flex-1 gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                setSubmitted(query.trim());
+                const value = query.trim();
+                setSubmitted(value);
+                if (!value) setListing({ kind: "idle" });
               }}
             >
               <label htmlFor={searchId} className="sr-only">
@@ -173,7 +175,10 @@ export function DiscoverView() {
 }
 
 function Listings({ listing, campusId, onRetry }: { listing: Listing; campusId: string; onRetry: () => void }) {
-  if (listing.kind === "idle" || listing.kind === "loading") {
+  if (listing.kind === "idle") {
+    return <p className="text-[15px] text-secondary">Search for a dish or restaurant to see live Swiggy listings.</p>;
+  }
+  if (listing.kind === "loading") {
     return (
       <ul aria-busy="true" aria-label="Loading live listings" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (

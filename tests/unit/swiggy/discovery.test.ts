@@ -71,6 +71,26 @@ describe("campus location", () => {
 });
 
 describe("restaurants", () => {
+  it("reads Swiggy's structured payload directly and unwraps JSON-envelope text", async () => {
+    const direct = new ScriptedSession(() => ({
+      structuredContent: { restaurants: [{ name: "Structured Kitchen" }] },
+    }));
+    const directResult = await searchRestaurants({ ...base(deps([direct])), query: "biryani" });
+    expect(directResult.restaurants.map((restaurant) => restaurant.name)).toEqual(["Structured Kitchen"]);
+
+    const fallback = new ScriptedSession(() => ({
+      structuredContent: {},
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ success: true, data: { restaurants: [{ name: "Envelope Kitchen" }] }, message: "ok" }),
+        },
+      ],
+    }));
+    const fallbackResult = await searchRestaurants({ ...base(deps([fallback])), query: "biryani" });
+    expect(fallbackResult.restaurants.map((restaurant) => restaurant.name)).toEqual(["Envelope Kitchen"]);
+  });
+
   it("sends campus coordinates, passes through only what Swiggy returned and adds attribution", async () => {
     const session = new ScriptedSession(() =>
       envelope({
@@ -240,6 +260,75 @@ describe("dishes and menus", () => {
       hasMore: true,
     });
   });
+
+  it("uses campus coordinates when the live menu schema wrongly requires a saved address", async () => {
+    const tools = SWIGGY_TOOLS.map((tool) =>
+      tool.name === "get_restaurant_menu"
+        ? {
+            ...tool,
+            inputSchema: {
+              type: "object",
+              properties: {
+                restaurantId: { type: "string" },
+                addressId: { type: "string" },
+                page: { type: "number" },
+                pageSize: { type: "number" },
+              },
+              required: ["restaurantId", "addressId"],
+            },
+          }
+        : tool,
+    );
+    const session = new ScriptedSession(
+      () => envelope({ restaurant: { id: "r9", name: "Campus Cafe" }, categories: [], page: 1, hasMore: false }),
+      tools,
+    );
+    await getRestaurantMenu({ ...base(deps([session])), restaurantId: "r9", page: 1 });
+
+    expect(session.calls).toEqual([
+      {
+        name: "get_restaurant_menu",
+        args: { restaurantId: "r9", latitude: 19.0442812, longitude: 72.9125607, page: 1, pageSize: 8 },
+      },
+    ]);
+    expect(session.calls[0].args).not.toHaveProperty("addressId");
+  });
+
+  it("flattens Swiggy's nested menu categories into display sections", async () => {
+    const session = new ScriptedSession(() =>
+      envelope({
+        restaurant: { id: "r9", name: "Campus Cafe" },
+        categories: [
+          {
+            title: "Meals",
+            subcategories: [{ title: "Biryani", items: [{ id: "i1", name: "Chicken Biryani", price: 249 }] }],
+          },
+        ],
+        page: 1,
+        hasMore: false,
+      }),
+    );
+    const menu = await getRestaurantMenu({ ...base(deps([session])), restaurantId: "r9", page: 1 });
+
+    expect(menu.categories).toEqual([
+      {
+        title: "Meals / Biryani",
+        dishes: [
+          {
+            providerId: "i1",
+            name: "Chicken Biryani",
+            description: null,
+            price: { amount: 249, unit: "as_reported" },
+            veg: null,
+            inStock: null,
+            imageUrl: null,
+            restaurant: { providerId: "r9", name: "Campus Cafe" },
+          },
+        ],
+        hasMoreDishes: false,
+      },
+    ]);
+  });
 });
 
 describe("safety", () => {
@@ -275,7 +364,13 @@ describe("safety", () => {
   });
 
   it("reports failures instead of empty results", async () => {
-    for (const reply of [envelope(null, false), { isError: true }, { structuredContent: { restaurants: [] } }, envelope({ nope: 1 })]) {
+    for (const reply of [
+      envelope(null, false),
+      { isError: true },
+      { structuredContent: { unexpected: [] } },
+      { structuredContent: { success: false, error: { message: "failed" } } },
+      envelope({ nope: 1 }),
+    ]) {
       const session = new ScriptedSession(() => reply);
       await expect(searchRestaurants({ ...base(deps([session])), query: "a" })).rejects.toMatchObject({ code: "swiggy_unavailable" });
       expect(session.closed).toBe(true);

@@ -22,19 +22,22 @@ So there is **no anonymous guest access**. The documentation's "guest calls"
 mean a signed-in Swiggy user who browses by coordinates instead of a saved
 address. Quad therefore never calls `get_addresses`.
 
-From the official documentation (not yet exercised end to end):
+From the official documentation:
 
 - OAuth 2.1 with PKCE (S256) for every caller; dynamic client registration
   (RFC 7591); sign-in on Swiggy's page with phone number and OTP.
 - Redirect URIs: HTTPS, or `http://localhost` for development; exact match.
+  New redirect URIs must be allowlisted by Swiggy (`builders@swiggy.in`).
 - Tokens: access 5 days; refresh tokens rotate; authorization codes 120 s,
   single use; `invalid_grant` means re-authorize; 419 means the session was
   revoked.
 - Food server `https://mcp.swiggy.com/food`; staging
   `https://mcp-staging.swiggy.com/food` (seeded data, needs allowlisting).
 - Read-only tools Quad may use: `search_restaurants`, `search_menu`,
-  `get_restaurant_menu`, with `latitude` and `longitude`. Results come in
-  `structuredContent` as `{success, data, message}`.
+  `get_restaurant_menu`, with `latitude` and `longitude`. Prefer the
+  tool-specific payload in `structuredContent`; when it is missing, the text
+  content may contain a JSON `{success, data, message}` envelope. Do not parse
+  human-readable text summaries as data.
 - Rate limits are not published; 429 comes with `Retry-After`. Do not create a
   session per call.
 - Production access is invite-based: apply when ready, staging is allowlisted
@@ -70,6 +73,14 @@ check of each tool's own description (destructive or write tools, and tools
 needing inputs Quad does not send, are refused). `place_food_order`,
 `update_food_cart` and `get_addresses` can never be called.
 
+The live `get_restaurant_menu` schema observed on 2026-12-22 marks
+`addressId` required, while Swiggy's published docs allow the campus
+`latitude`/`longitude` pair instead. Quad sends only those campus coordinates
+when the schema omits either coordinate field or declares it numeric; it
+refuses a field the schema explicitly declares with an incompatible type. It
+never retrieves or sends a saved address ID. Confirm the provider accepts
+this documented alternative.
+
 ## Local setup
 
 ```bash
@@ -82,15 +93,16 @@ QUAD_PUBLIC_ORIGIN=http://localhost:3000   # must match how you open the app
 Then sign in to Quad, open Discover, choose "Connect Swiggy" and complete the
 Swiggy sign-in. The first connect registers a client for
 `http://localhost:3000/api/swiggy/callback` with Swiggy's dynamic registration.
+That exact URI must also be allowlisted by Swiggy.
 
 ## Status of live verification
 
 | Item | Status |
 | --- | --- |
 | Discovery metadata and 401 behaviour | Verified live (read-only probes). |
-| Client registration, sign-in, token exchange, refresh, logout | **Not yet verified.** Needs a person to complete a Swiggy phone and OTP sign-in. Registration was deliberately not performed without the user's authorization. |
-| Tool schemas, live result shapes, serviceability at TISS coordinates | **Not yet verified.** Covered by mocked tests that follow the documented schemas. |
-| Production or staging allowlisting | **Not applied for.** Requires the Swiggy builder application (organisation decision). |
+| Client registration, sign-in, token exchange, token storage | Manually verified in a local browser on 2026-12-22. Refresh and logout remain unverified. |
+| Tool schemas and live result parsing | Restaurant search succeeded. The parser now accepts the documented `structuredContent` payload and JSON-envelope fallback. Menu calls use campus coordinates if the schema exposes them despite requiring `addressId`; provider acceptance remains unverified. |
+| Production or staging allowlisting | Approval status remains unverified; new callback URIs require Swiggy allowlisting. |
 
 ## Outstanding manual steps
 
@@ -100,7 +112,7 @@ Swiggy sign-in. The first connect registers a client for
    acceptance of the terms.
 2. Generate `SWIGGY_TOKEN_KEY` for each environment and keep it out of source
    control.
-3. Complete one real sign-in locally and run the discovery pages at both TISS
-   campuses; record the results in this file.
+3. Retest live menu loading with campus coordinates at both TISS campuses;
+   verify refresh and logout, then record the results in this file.
 4. Ship the official logo asset with the "Powered by Swiggy" label at each
    discovery surface, following the brand guidelines.

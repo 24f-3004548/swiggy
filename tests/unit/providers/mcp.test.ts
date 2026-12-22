@@ -47,6 +47,67 @@ describe("capability discovery", () => {
       "input schema has no text query",
     ]);
   });
+
+  it("accepts documented menu coordinates when the live schema incorrectly requires addressId", () => {
+    const menu = {
+      name: "get_restaurant_menu",
+      inputSchema: {
+        type: "object",
+        properties: {
+          restaurantId: { type: "string" },
+          addressId: { type: "string" },
+          latitude: { type: "number" },
+          longitude: { type: "number" },
+        },
+        required: ["restaurantId", "addressId"],
+      },
+      annotations: { readOnlyHint: true },
+    };
+    expect(checkReadOnlyTool([menu], menu.name, ["restaurantId", "latitude", "longitude"], {
+      addressId: ["latitude", "longitude"],
+    })).toEqual({ ok: true, tool: menu });
+    expect(checkReadOnlyTool([menu], menu.name, ["restaurantId", "latitude"], {
+      addressId: ["latitude", "longitude"],
+    })).toMatchObject({ ok: false });
+  });
+
+  it("accepts documented menu coordinates when the live schema omits them", () => {
+    const menu = {
+      name: "get_restaurant_menu",
+      inputSchema: {
+        type: "object",
+        properties: {
+          restaurantId: { type: "string" },
+          addressId: { type: "string" },
+        },
+        required: ["restaurantId", "addressId"],
+      },
+      annotations: { readOnlyHint: true },
+    };
+    expect(checkReadOnlyTool([menu], menu.name, ["restaurantId", "latitude", "longitude"], {
+      addressId: ["latitude", "longitude"],
+    })).toEqual({ ok: true, tool: menu });
+  });
+
+  it("does not substitute coordinates for a required address when the schema declares incompatible types", () => {
+    const menu = {
+      name: "get_restaurant_menu",
+      inputSchema: {
+        type: "object",
+        properties: {
+          restaurantId: { type: "string" },
+          addressId: { type: "string" },
+          latitude: { type: "string" },
+          longitude: { type: "number" },
+        },
+        required: ["restaurantId", "addressId"],
+      },
+      annotations: { readOnlyHint: true },
+    };
+    expect(checkReadOnlyTool([menu], menu.name, ["restaurantId", "latitude", "longitude"], {
+      addressId: ["latitude", "longitude"],
+    })).toMatchObject({ ok: false });
+  });
 });
 
 describe("searchListings", () => {

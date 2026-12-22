@@ -37,6 +37,7 @@ export function checkReadOnlyTool(
   tools: readonly McpToolDefinition[],
   name: string,
   provided: readonly string[],
+  requiredFieldAlternatives: Readonly<Record<string, readonly string[]>> = {},
 ): { ok: true; tool: McpToolDefinition } | { ok: false; reason: string } {
   if (!(READ_ONLY_ALLOWLIST as readonly string[]).includes(name)) return { ok: false, reason: "not on the read-only allowlist" };
   const tool = tools.find((candidate) => candidate.name === name);
@@ -46,7 +47,18 @@ export function checkReadOnlyTool(
   }
   const input = objectInputSchema.safeParse(tool.inputSchema);
   if (!input.success) return { ok: false, reason: "input schema is not an object" };
-  const extra = (input.data.required ?? []).filter((field) => !provided.includes(field));
+  const extra = (input.data.required ?? []).filter((field) => {
+    if (provided.includes(field)) return false;
+    const alternatives = requiredFieldAlternatives[field];
+    return !alternatives?.every((alternative) => {
+      if (!provided.includes(alternative)) return false;
+      const property = input.data.properties?.[alternative];
+      // Swiggy's menu schema may omit coordinates even though its docs accept them.
+      if (property === undefined) return true;
+      const isNumber = z.object({ type: z.literal("number") }).passthrough().safeParse(property).success;
+      return isNumber;
+    });
+  });
   if (extra.length > 0) return { ok: false, reason: `requires inputs this app does not collect: ${extra.join(", ")}` };
   return { ok: true, tool };
 }
@@ -83,7 +95,11 @@ export function discoverCapabilities(
 }
 
 export function payloadOf(result: { structuredContent?: unknown; content?: unknown }): unknown {
-  if (result.structuredContent !== undefined) return result.structuredContent;
+  const structured = result.structuredContent;
+  if (structured !== undefined && structured !== null) {
+    const empty = (Array.isArray(structured) || typeof structured === "object") && Object.keys(structured).length === 0;
+    if (!empty) return structured;
+  }
   if (Array.isArray(result.content)) {
     const text = result.content.find(
       (block): block is { type: "text"; text: string } =>
