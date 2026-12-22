@@ -1,0 +1,34 @@
+[
+ {
+  "interaction": "desktop: open a category",
+  "maxMs": 56
+ },
+ {
+  "interaction": "desktop: type in Food Guide",
+  "maxMs": 16
+ },
+ {
+  "interaction": "desktop: add to cart",
+  "maxMs": 24
+ },
+ {
+  "interaction": "desktop: switch theme",
+  "maxMs": 24
+ },
+ {
+  "interaction": "mobile: open a category",
+  "maxMs": 16
+ },
+ {
+  "interaction": "mobile: type in Food Guide",
+  "maxMs": 16
+ },
+ {
+  "interaction": "mobile: add to cart",
+  "maxMs": 24
+ },
+ {
+  "interaction": "mobile: switch theme",
+  "maxMs": 16
+ }
+]

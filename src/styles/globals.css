@@ -3,18 +3,24 @@
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
+  /* Light theme values. Dark values below override the same semantic names. */
   --color-background: #ffffff;
   --color-foreground: #141414;
   --color-secondary: #5f5f5f;
   --color-muted: #8a8a8a;
   --color-surface: #f5f5f5;
   --color-elevated: #fafafa;
+  --color-sidebar: #fafafa;
+  --color-raised: #ffffff;
   --color-border: #e5e5e5;
   --color-border-strong: #d4d4d4;
   --color-brand: #fc8019;
+  /* Orange text on the page background, with readable contrast in both themes. */
+  --color-brand-text: #b45309;
   --color-success: #16803d;
   --color-warning: #b45309;
   --color-error: #dc2626;
+  --color-scrim: rgb(20 20 20 / 0.4);
 }
 
 :root {
@@ -22,8 +28,73 @@
   --nav-height: 4rem;
 }
 
+/*
+ * Dark theme: an explicit choice (data-theme="dark"), or the system preference
+ * when no choice is stored. Calm charcoal surfaces, not pure black.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #101113;
+  --color-foreground: #f5f5f5;
+  --color-secondary: #a6abb5;
+  --color-muted: #868b95;
+  --color-surface: #1c1d21;
+  --color-elevated: #1c1d21;
+  --color-sidebar: #151619;
+  --color-raised: #24262b;
+  --color-border: #303238;
+  --color-border-strong: #464953;
+  --color-brand: #ff923f;
+  --color-brand-text: #ff9f55;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-scrim: rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-background: #101113;
+    --color-foreground: #f5f5f5;
+    --color-secondary: #a6abb5;
+    --color-muted: #868b95;
+    --color-surface: #1c1d21;
+    --color-elevated: #1c1d21;
+    --color-sidebar: #151619;
+    --color-raised: #24262b;
+    --color-border: #303238;
+    --color-border-strong: #464953;
+    --color-brand: #ff923f;
+    --color-brand-text: #ff9f55;
+    --color-success: #4ade80;
+    --color-warning: #fbbf24;
+    --color-error: #f87171;
+    --color-scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+/* Variants for the rare component that needs a theme-specific rule. */
+@custom-variant dark {
+  &:where(:root[data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 html {
   -webkit-text-size-adjust: 100%;
+}
+
+/* Keep focused and scrolled-to controls clear of the fixed mobile bottom bar. */
+@media (width < 64rem) {
+  html {
+    scroll-padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 1rem);
+  }
 }
 
 body {
@@ -44,7 +115,7 @@ body {
 }
 
 dialog::backdrop {
-  background: rgb(20 20 20 / 0.4);
+  background: var(--color-scrim);
 }
 
 /* Pool room: short, sequenced feedback after a join or departure. */
@@ -85,5 +156,27 @@ dialog::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Tactile press and hover feedback (transform and opacity only). */
+.press {
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
+}
+@media (hover: hover) {
+  .press:hover {
+    transform: translateY(-1px);
+  }
+}
+.press:active {
+  transform: translateY(0) scale(0.97);
+  opacity: 0.92;
+}
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .press:hover,
+  .press:active {
+    transition: none;
+    transform: none;
   }
 }

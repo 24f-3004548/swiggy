@@ -241,6 +241,16 @@ describe("providers", () => {
     });
   });
 
+  it("never uses a shared Swiggy token: signed-out searches report live listings as unconfigured", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await ask("biryani", {
+      env: { SWIGGY_MCP_URL: "https://mcp.swiggy.com/food", SWIGGY_MCP_TOKEN: "shared-token", SWIGGY_TOKEN_KEY: Buffer.alloc(32, 1).toString("base64") },
+    });
+    expect(response).toMatchObject({ providers: { swiggyMcp: "unconfigured" }, liveListings: [], source: "demo" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("can be forced to fail for tests", async () => {
     const response = await ask("biryani", { env: { FOOD_GUIDE_FORCE_PROVIDER_FAILURE: "1", SARVAM_API_KEY: "sk_test" } });
     expect(response).toMatchObject({
@@ -251,30 +261,100 @@ describe("providers", () => {
     expect(response.results.length).toBeGreaterThan(0);
   });
 
-  function sarvamReturns(content: unknown, status = 200) {
+  function sarvamReturns(content: unknown, status = 200, finishReason = "stop") {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ choices: [{ message: { content: typeof content === "string" ? content : JSON.stringify(content) } }] }), {
-        status,
-      }),
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: typeof content === "string" ? content : JSON.stringify(content) }, finish_reason: finishReason },
+          ],
+        }),
+        { status },
+      ),
     );
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
 
   const env = { SARVAM_API_KEY: "sk_test_secret" };
-  const empty = {
-    budgetRupees: null, dietary: null, categories: [], restaurantIds: [], terms: [], spicy: null,
-    highProtein: null, filling: null, poolOnly: null, zeroDelivery: null, groupSize: null, sort: null,
-  };
+  const empty = { budgetRupees: null, dietary: null, spicy: null, groupSize: null, sort: null, terms: [] };
 
   it("lets Sarvam fill gaps but never override the rules", async () => {
-    sarvamReturns({ ...empty, budgetRupees: 999, categories: ["Momos", "Pizza"], dietary: "vegan" });
+    sarvamReturns({ ...empty, budgetRupees: 999, terms: ["momos", "pizza"], dietary: "vegan" });
     const response = await ask("kuch 150 ke andar", { env });
     expect(response.provenance.intent).toBe("sarvam");
     expect(response.providers.sarvam).toBe("ok");
     expect(response.source).toBe("live");
-    // Rules found ₹150, so the model's ₹999 is ignored. Unknown "Pizza" is dropped.
+    // Rules found ₹150, so the model's ₹999 is ignored. "pizza" is not in the vocabulary.
     expect(response.intent).toMatchObject({ budgetPaise: 15000, categories: ["Momos"], dietary: "vegan" });
+  });
+
+  it("ignores categories, restaurants and attributes the model invents", async () => {
+    // Shapes seen from the live model for "something spicy under 150".
+    sarvamReturns({
+      ...empty,
+      budgetRupees: 150,
+      spicy: true,
+      categories: ["Snacks", "Biryani"],
+      restaurantIds: ["midnight-biryani"],
+      highProtein: true,
+      filling: true,
+      zeroDelivery: true,
+      terms: ["something", "spicy", "under", "150"],
+    });
+    const response = await ask("something spicy under 150", { env });
+    expect(response.intent).toMatchObject({
+      budgetPaise: 15000, spicy: true, categories: [], restaurantIds: [], terms: [],
+      highProtein: false, filling: false, zeroDelivery: false, poolOnly: false,
+    });
+    expect(response.results.length).toBeGreaterThan(0);
+  });
+
+  it("ignores a pool preference the model infers from company", async () => {
+    sarvamReturns({ ...empty, poolOnly: true, groupSize: 2, terms: ["roommate", "biryani"] });
+    const response = await ask("roommate ke saath biryani", { env });
+    expect(response.intent).toMatchObject({ poolOnly: false, groupSize: 2, categories: ["Biryani"] });
+    expect(response.results.length).toBeGreaterThan(0);
+  });
+
+  it("maps a pool request to the pool preference, not a search term", async () => {
+    sarvamReturns({ ...empty, dietary: "vegetarian", poolOnly: true, sort: "cheapest", terms: ["sasta", "veg", "khana", "pool"] });
+    const response = await ask("sasta veg khana pool ke saath", { env });
+    expect(response.intent).toMatchObject({ poolOnly: true, sort: "cheapest", dietary: "vegetarian", terms: [], categories: [] });
+  });
+
+  it("keeps valid fields when one field is malformed and accepts fenced JSON", async () => {
+    sarvamReturns('```json\n{"budgetRupees": "lots", "spicy": true, "groupSize": 99}\n```');
+    const response = await ask("kuch teekha", { env });
+    expect(response.providers.sarvam).toBe("ok");
+    expect(response.intent).toMatchObject({ budgetPaise: null, spicy: true, groupSize: null });
+  });
+
+  it("asks once more when the answer is truncated", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: '{"budgetRupees": 120,\n   \n   ' }, finish_reason: "length" }] })),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: '{"budgetRupees":120,"terms":["dosa"]}' }, finish_reason: "stop" }] })),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await ask("dosa 120 tak", { env });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(response.providers.sarvam).toBe("ok");
+    expect(response.intent).toMatchObject({ budgetPaise: 12000, categories: ["South Indian"] });
+  });
+
+  it("falls back to rules when every answer is truncated", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = sarvamReturns('{"budgetRupees": 120,', 200, "length");
+    const response = await ask("biryani", { env });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(response.providers.sarvam).toBe("failed");
+    expect(response.provenance.intent).toBe("rules");
+    expect(response.results.length).toBeGreaterThan(0);
   });
 
   it("sends the key only in the request header and never logs it or the query", async () => {
@@ -290,7 +370,7 @@ describe("providers", () => {
 
   it.each([
     ["invalid JSON", "not json"],
-    ["wrong shape", { budgetRupees: "lots" }],
+    ["a non-object", "[1, 2, 3]"],
   ])("falls back to rules when Sarvam returns %s", async (_label, content) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     sarvamReturns(content);

@@ -1,6 +1,7 @@
 import type { DemoPool, Hub, MenuItem, Restaurant } from "@/lib/demo/fixture";
 import { formatRupees, ordinalWord } from "@/lib/demo/format";
 import type { Quote } from "@/lib/pricing";
+import { hubLabelById } from "@/lib/client/campus";
 
 type PoolPreviewQuote = Pick<Quote, "participants" | "deliveryFeePaise" | "totalPaise">;
 
@@ -34,7 +35,7 @@ export function PoolPreview({ pool, restaurant, hub, item, budgetPaise, current,
           <span className="text-secondary">Demo · </span>
           {restaurant.name}
         </h3>
-        <p className="shrink-0 text-sm font-medium">{hub.name}</p>
+        <p className="shrink-0 text-sm font-medium">{hubLabelById(hub.id)}</p>
       </div>
 
       <div className="mt-5 flex items-center gap-3">

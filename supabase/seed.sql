@@ -2,16 +2,42 @@
 -- Regenerate: pnpm test:run tests/unit/marketplace/seed.test.ts -u
 -- Simulated catalog for local development. Safe to rerun.
 
-insert into public.campuses (id, name, simulated) values
-  ('quad-demo-campus', 'Quad Demo Campus', true)
-on conflict (id) do update set name = excluded.name, simulated = excluded.simulated;
+insert into public.institutions (id, name, full_name, city, timezone) values
+  ('tiss-mumbai', 'TISS Mumbai', 'Tata Institute of Social Sciences', 'Deonar, Mumbai', 'Asia/Kolkata')
+on conflict (id) do update set
+  name = excluded.name, full_name = excluded.full_name, city = excluded.city, timezone = excluded.timezone;
 
-insert into public.campus_hubs (id, campus_id, name, location, access, sort_order) values
-  ('gate-2', 'quad-demo-campus', 'Gate 2', 'Main gate security desk', 'Step-free, lit and staffed through the night', 0),
-  ('hostel-b', 'quad-demo-campus', 'Hostel B Lobby', 'Ground-floor lobby beside reception', 'Step-free entrance from the east path', 1)
+insert into public.campuses (
+  id, name, simulated, institution_id, short_name, official_name,
+  address, latitude, longitude, location_verification, location_sources, location_checked_at
+) values
+  ('tiss-main', 'TISS Mumbai Main Campus', true, 'tiss-mumbai', 'Main Campus', null, 'V.N. Purav Marg, Deonar, Mumbai 400088 (opposite Deonar Bus Depot)', 19.0442812, 72.9125607, 'verified', '[{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/302858264","reference":"way 302858264, \"Tata Institute of Social Sciences (TISS)\" (polygon centroid)","latitude":19.0442812,"longitude":72.9125607},{"name":"Wikipedia (Wikidata coordinates)","url":"https://en.wikipedia.org/wiki/Tata_Institute_of_Social_Sciences","reference":"institution coordinates 19°02′39″N 72°54′45″E","latitude":19.044257,"longitude":72.912494},{"name":"TISS admissions: About Mumbai Campus","url":"https://admissions.tiss.ac.in/view/6/admissions/about-campuses/about-mumbai-campus/","reference":"address and landmark (opposite Deonar Bus Depot on V.N. Purav Marg)","latitude":null,"longitude":null}]'::jsonb, '2026-12-22'::date),
+  ('tiss-new', 'TISS Mumbai New Campus', true, 'tiss-mumbai', 'New Campus', 'Malti and Jal A.D. Naoroji Campus Annexe', 'Deonar Farms Road, Deonar, Mumbai (next to the BARC Hospital Gate)', 19.0407254, 72.9128227, 'single_source', '[{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/way/122294390","reference":"way 122294390, \"Tata Institute of Social Sciences, New Campus\" (polygon centroid)","latitude":19.0407254,"longitude":72.9128227},{"name":"TISS official location map","url":"https://tiss.ac.in/uploads/files/LocationmapTISS.pdf","reference":"\"next to the BARC Hospital Gate on Deonar Farm Road\" (no coordinates)","latitude":null,"longitude":null}]'::jsonb, '2026-12-22'::date),
+  ('quad-demo-campus', 'Quad Demo Campus', true, null, null, null, null, null, null, 'unverified', '[]'::jsonb, null)
+on conflict (id) do update set
+  name = excluded.name, simulated = excluded.simulated, institution_id = excluded.institution_id,
+  short_name = excluded.short_name, official_name = excluded.official_name, address = excluded.address,
+  latitude = excluded.latitude, longitude = excluded.longitude,
+  location_verification = excluded.location_verification, location_sources = excluded.location_sources,
+  location_checked_at = excluded.location_checked_at;
+
+insert into public.campus_hubs (id, campus_id, name, location, access, sort_order, proposed) values
+  ('tiss-main-gate', 'tiss-main', 'Main Gate', 'Proposed pickup point', 'Access details not yet verified', 0, true),
+  ('tiss-main-back-gate', 'tiss-main', 'Back Gate', 'Proposed pickup point', 'Access details not yet verified', 1, true),
+  ('tiss-main-quadrangle', 'tiss-main', 'Quadrangle', 'Proposed pickup point', 'Access details not yet verified', 2, true),
+  ('tiss-main-hostel-1', 'tiss-main', 'Hostel 1', 'Proposed pickup point', 'Access details not yet verified', 3, true),
+  ('tiss-main-hostel-2', 'tiss-main', 'Hostel 2', 'Proposed pickup point', 'Access details not yet verified', 4, true),
+  ('tiss-main-hostel-3', 'tiss-main', 'Hostel 3', 'Proposed pickup point', 'Access details not yet verified', 5, true),
+  ('tiss-main-hostel-4', 'tiss-main', 'Hostel 4', 'Proposed pickup point', 'Access details not yet verified', 6, true),
+  ('tiss-new-gate', 'tiss-new', 'Main Gate', 'Proposed pickup point', 'Access details not yet verified', 0, true),
+  ('tiss-new-amphitheatre', 'tiss-new', 'Amphitheatre', 'Proposed pickup point', 'Access details not yet verified', 1, true),
+  ('tiss-new-hostel-5', 'tiss-new', 'Hostel 5', 'Proposed pickup point', 'Access details not yet verified', 2, true),
+  ('tiss-new-hostel-6', 'tiss-new', 'Hostel 6', 'Proposed pickup point', 'Access details not yet verified', 3, true),
+  ('gate-2', 'quad-demo-campus', 'Gate 2', 'Main gate security desk', 'Step-free, lit and staffed through the night', 0, false),
+  ('hostel-b', 'quad-demo-campus', 'Hostel B Lobby', 'Ground-floor lobby beside reception', 'Step-free entrance from the east path', 1, false)
 on conflict (id) do update set
   campus_id = excluded.campus_id, name = excluded.name, location = excluded.location,
-  access = excluded.access, sort_order = excluded.sort_order;
+  access = excluded.access, sort_order = excluded.sort_order, proposed = excluded.proposed;
 
 insert into public.restaurants (id, campus_id, name, cuisines, simulated, sort_order) values
   ('midnight-biryani', 'quad-demo-campus', 'Midnight Biryani', array['Biryani', 'Rice bowls']::text[], true, 0),
@@ -26,15 +52,130 @@ on conflict (id) do update set
   campus_id = excluded.campus_id, name = excluded.name, cuisines = excluded.cuisines,
   simulated = excluded.simulated, sort_order = excluded.sort_order;
 
+insert into public.restaurant_campuses (restaurant_id, campus_id) values
+  ('midnight-biryani', 'quad-demo-campus'),
+  ('midnight-biryani', 'tiss-main'),
+  ('midnight-biryani', 'tiss-new'),
+  ('campus-dosa-co', 'quad-demo-campus'),
+  ('campus-dosa-co', 'tiss-main'),
+  ('campus-dosa-co', 'tiss-new'),
+  ('night-owl-rolls', 'quad-demo-campus'),
+  ('night-owl-rolls', 'tiss-main'),
+  ('night-owl-rolls', 'tiss-new'),
+  ('green-tiffin', 'quad-demo-campus'),
+  ('green-tiffin', 'tiss-main'),
+  ('green-tiffin', 'tiss-new'),
+  ('momo-junction', 'quad-demo-campus'),
+  ('momo-junction', 'tiss-main'),
+  ('momo-junction', 'tiss-new'),
+  ('tapri-chai-corner', 'quad-demo-campus'),
+  ('tapri-chai-corner', 'tiss-main'),
+  ('tapri-chai-corner', 'tiss-new'),
+  ('sweet-tooth', 'quad-demo-campus'),
+  ('sweet-tooth', 'tiss-main'),
+  ('sweet-tooth', 'tiss-new'),
+  ('desi-thali-house', 'quad-demo-campus'),
+  ('desi-thali-house', 'tiss-main'),
+  ('desi-thali-house', 'tiss-new')
+on conflict do nothing;
+
 insert into public.restaurant_hubs (campus_id, restaurant_id, hub_id) values
   ('quad-demo-campus', 'midnight-biryani', 'gate-2'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-gate'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-back-gate'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-quadrangle'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-hostel-1'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-hostel-2'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-hostel-3'),
+  ('tiss-main', 'midnight-biryani', 'tiss-main-hostel-4'),
+  ('tiss-new', 'midnight-biryani', 'tiss-new-gate'),
+  ('tiss-new', 'midnight-biryani', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'midnight-biryani', 'tiss-new-hostel-5'),
+  ('tiss-new', 'midnight-biryani', 'tiss-new-hostel-6'),
   ('quad-demo-campus', 'campus-dosa-co', 'gate-2'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-gate'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-back-gate'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-quadrangle'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-hostel-1'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-hostel-2'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-hostel-3'),
+  ('tiss-main', 'campus-dosa-co', 'tiss-main-hostel-4'),
+  ('tiss-new', 'campus-dosa-co', 'tiss-new-gate'),
+  ('tiss-new', 'campus-dosa-co', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'campus-dosa-co', 'tiss-new-hostel-5'),
+  ('tiss-new', 'campus-dosa-co', 'tiss-new-hostel-6'),
   ('quad-demo-campus', 'night-owl-rolls', 'gate-2'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-gate'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-back-gate'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-quadrangle'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-hostel-1'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-hostel-2'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-hostel-3'),
+  ('tiss-main', 'night-owl-rolls', 'tiss-main-hostel-4'),
+  ('tiss-new', 'night-owl-rolls', 'tiss-new-gate'),
+  ('tiss-new', 'night-owl-rolls', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'night-owl-rolls', 'tiss-new-hostel-5'),
+  ('tiss-new', 'night-owl-rolls', 'tiss-new-hostel-6'),
   ('quad-demo-campus', 'green-tiffin', 'gate-2'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-gate'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-back-gate'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-quadrangle'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-hostel-1'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-hostel-2'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-hostel-3'),
+  ('tiss-main', 'green-tiffin', 'tiss-main-hostel-4'),
+  ('tiss-new', 'green-tiffin', 'tiss-new-gate'),
+  ('tiss-new', 'green-tiffin', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'green-tiffin', 'tiss-new-hostel-5'),
+  ('tiss-new', 'green-tiffin', 'tiss-new-hostel-6'),
   ('quad-demo-campus', 'momo-junction', 'gate-2'),
+  ('tiss-main', 'momo-junction', 'tiss-main-gate'),
+  ('tiss-main', 'momo-junction', 'tiss-main-back-gate'),
+  ('tiss-main', 'momo-junction', 'tiss-main-quadrangle'),
+  ('tiss-main', 'momo-junction', 'tiss-main-hostel-1'),
+  ('tiss-main', 'momo-junction', 'tiss-main-hostel-2'),
+  ('tiss-main', 'momo-junction', 'tiss-main-hostel-3'),
+  ('tiss-main', 'momo-junction', 'tiss-main-hostel-4'),
+  ('tiss-new', 'momo-junction', 'tiss-new-gate'),
+  ('tiss-new', 'momo-junction', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'momo-junction', 'tiss-new-hostel-5'),
+  ('tiss-new', 'momo-junction', 'tiss-new-hostel-6'),
   ('quad-demo-campus', 'tapri-chai-corner', 'gate-2'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-gate'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-back-gate'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-quadrangle'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-hostel-1'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-hostel-2'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-hostel-3'),
+  ('tiss-main', 'tapri-chai-corner', 'tiss-main-hostel-4'),
+  ('tiss-new', 'tapri-chai-corner', 'tiss-new-gate'),
+  ('tiss-new', 'tapri-chai-corner', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'tapri-chai-corner', 'tiss-new-hostel-5'),
+  ('tiss-new', 'tapri-chai-corner', 'tiss-new-hostel-6'),
   ('quad-demo-campus', 'sweet-tooth', 'gate-2'),
-  ('quad-demo-campus', 'desi-thali-house', 'gate-2')
+  ('tiss-main', 'sweet-tooth', 'tiss-main-gate'),
+  ('tiss-main', 'sweet-tooth', 'tiss-main-back-gate'),
+  ('tiss-main', 'sweet-tooth', 'tiss-main-quadrangle'),
+  ('tiss-main', 'sweet-tooth', 'tiss-main-hostel-1'),
+  ('tiss-main', 'sweet-tooth', 'tiss-main-hostel-2'),
+  ('tiss-main', 'sweet-tooth', 'tiss-main-hostel-3'),
+  ('tiss-main', 'sweet-tooth', 'tiss-main-hostel-4'),
+  ('tiss-new', 'sweet-tooth', 'tiss-new-gate'),
+  ('tiss-new', 'sweet-tooth', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'sweet-tooth', 'tiss-new-hostel-5'),
+  ('tiss-new', 'sweet-tooth', 'tiss-new-hostel-6'),
+  ('quad-demo-campus', 'desi-thali-house', 'gate-2'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-gate'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-back-gate'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-quadrangle'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-hostel-1'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-hostel-2'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-hostel-3'),
+  ('tiss-main', 'desi-thali-house', 'tiss-main-hostel-4'),
+  ('tiss-new', 'desi-thali-house', 'tiss-new-gate'),
+  ('tiss-new', 'desi-thali-house', 'tiss-new-amphitheatre'),
+  ('tiss-new', 'desi-thali-house', 'tiss-new-hostel-5'),
+  ('tiss-new', 'desi-thali-house', 'tiss-new-hostel-6')
 on conflict do nothing;
 
 insert into public.menu_items (

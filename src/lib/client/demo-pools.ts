@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { getDemoCatalog } from "@/lib/marketplace/demo-catalog";
+import { buildTissDemoScenario } from "@/lib/demo/tiss-scenario";
 import { CHECKOUT_WINDOW_MINUTES } from "@/lib/checkout/types";
 import { canJoin, settleStatus, withFees, type PoolState } from "@/lib/pools/rules";
 import { ApiError } from "./api";
@@ -194,13 +195,39 @@ function recordEvent(s: DemoStore, r: DemoPoolRecord, now: number) {
   s.events = s.events.slice(0, 50);
 }
 
-/** Labeled sample pools so the demo has something to join. Gate 2 only; Hostel B stays empty. */
+/**
+ * TISS hubs with labeled sample pools, from Worker B's TISS scenario
+ * (buildTissDemoScenario): restaurant, capacity, simulated students and
+ * closing offset. Other TISS hubs stay empty.
+ */
+function tissSeeds(hubId: string, now: number) {
+  return buildTissDemoScenario(new Date(now)).pools.filter((pool) => pool.hubId === hubId);
+}
+
+/** Labeled sample pools so the demo has something to join. Gate 2 and six TISS hubs; Hostel B stays empty. */
 function seed(s: DemoStore, hubId: string, now: number) {
-  if (hubId !== "gate-2") return;
+  const tiss = tissSeeds(hubId, now);
+  if (hubId !== "gate-2" && tiss.length === 0) return;
   const last = s.seededAt[hubId];
   const hasOpen = s.pools.some((p) => p.hubId === hubId && statusOf(p, now) === "OPEN");
   if (last !== undefined && (hasOpen || now - last < RESEED_AFTER_MS)) return;
   s.seededAt[hubId] = now;
+  if (tiss.length > 0) {
+    s.pools.push(
+      ...tiss.map((t) => ({
+        id: `demo-${newId()}`,
+        restaurantId: t.restaurantId,
+        hubId,
+        capacity: t.capacity,
+        closesAt: Date.parse(t.closesAt),
+        others: t.participants,
+        joined: false,
+        cancelled: false,
+        version: 1,
+      })),
+    );
+    return;
+  }
   const samples: DemoPoolRecord[] = [
     {
       id: `demo-${newId()}`,

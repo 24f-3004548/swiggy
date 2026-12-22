@@ -24,7 +24,9 @@ pnpm install
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000), choose **Quad Demo Campus** and select **Gate 2**. For two independent students, use [local accounts](#local-accounts).
+Open [localhost:3000](http://localhost:3000) and select **Try demo** to jump into the Gate 2 menu. Use **Account → Exit demo** to return to account access. The shortcut works even when Supabase is configured. For two independent students, use [local accounts](#local-accounts).
+
+The [demo walkthrough](docs/demo-walkthrough.md) covers the full ordering journey. The catalog has 30 dishes from 8 simulated restaurants with [credited food photographs](docs/asset-credits.md). Optional Swiggy MCP listings are read-only and appear in Food Guide when configured. The catalog works independently.
 
 ## The Gate 2 demo
 
@@ -46,13 +48,13 @@ These estimates use the [demo fee schedule](src/lib/pricing/delivery-fee.ts) bef
 
 ## Build checklist
 
-**4 of 8 rounds complete** · Current focus **Food Guide and campus analytics**
+**5 of 8 rounds implemented** · Rounds 6–8 are in browser testing. Local database verification is pending.
 
 - [x] **01 · Foundation** — Campus onboarding, hub selection, saved preferences and pricing in integer paise.
 - [x] **02 · Marketplace** — Search, dietary and budget filters, menus, Supabase sign-in and private carts.
 - [x] **03 · Smart Pools** — Create, join and leave pools, see fee changes, find matches and browse aggregate Campus Pulse activity.
 - [x] **04 · AutoSplit and pickup** — Shared dishes, equal or itemized splits, versioned quotes, simulated payments, tracking and pickup codes.
-- [ ] **05 · Food Guide and analytics** — In progress on `feature/food-guide-analytics`. English and Hinglish search, meal cards, pool suggestions and a campus dashboard.
+- [x] **05 · Food Guide and analytics** — English and Hinglish search, meal cards, pool suggestions and a campus dashboard.
 - [ ] **06 · Zero-Wait** — Schedule meals around class breaks, manage recurring windows and handle delays.
 - [ ] **07 · DineTogether** — Discover opt-in meals at public venues, Open Seat and Food Circles with reporting and blocking.
 - [ ] **08 · Operations and pilot** — Staff pickup verification, role-specific tools, accessibility checks and pilot measurement.
@@ -116,3 +118,9 @@ Playwright builds the production app and exercises desktop and mobile layouts. T
 ## Project notes
 
 [Product context](context.md) · [Design guide](design.md) · [Implementation roadmap](implementation-plan.md) · [Work plan](work-plan.md) · [Contributor instructions](AGENTS.md)
+
+## GitHub checks
+
+[Quad CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. The app job runs lint, type checks, unit tests and Playwright against a production build in demo mode. A separate job starts a disposable Supabase stack, applies migrations and seeds, and runs the database tests.
+
+Neither job needs hosted credentials. Keep the local test accounts and seed data out of production. Vercel deployment is configured separately by the repository owner.

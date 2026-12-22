@@ -25,9 +25,16 @@ export type OrdersAdapter = {
   ) => Promise<OrderResult>;
   /** Simulated hub handoff: staff enter the student's code to release the bag. */
   collect: (id: string, body: { code: string; requestId: string }) => Promise<OrderResult>;
+  /** Confirms the student has seen items removed after payment and their simulated refunds. */
+  acknowledgeAdjustments: (id: string, body: { requestId: string }) => Promise<OrderResult>;
 };
 
-export const demoOrdersAdapter: OrdersAdapter = { kind: "demo", ...demoOrders };
+// The browser demo has no vendor, so items are never removed after payment.
+export const demoOrdersAdapter: OrdersAdapter = {
+  kind: "demo",
+  ...demoOrders,
+  acknowledgeAdjustments: (id) => demoOrders.getOrder(id),
+};
 
 export const accountOrdersAdapter: OrdersAdapter = {
   kind: "account",
@@ -41,4 +48,5 @@ export const accountOrdersAdapter: OrdersAdapter = {
   getOrder: api.getOrder,
   setPickup: api.setPickup,
   collect: api.collectOrder,
+  acknowledgeAdjustments: api.acknowledgeAdjustments,
 };

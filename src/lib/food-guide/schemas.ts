@@ -18,6 +18,16 @@ export const intentSchema = z.strictObject({
   groupSize: z.number().int().min(2).max(8).nullable(),
   hubId: publicIdSchema.nullable(),
   sort: z.enum(["best", "cheapest"]),
+  // Added for campus and hub awareness. Optional so intents from older clients still parse.
+  campusId: publicIdSchema.nullable().default(null),
+  mentionedHubIds: z.array(publicIdSchema).max(16).default([]),
+  mealTime: z.enum(["breakfast", "lunch", "dinner", "late"]).nullable().default(null),
+  wantsSchedule: z.boolean().default(false),
+  desiredTime: z
+    .string()
+    .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .default(null),
 });
 
 const demoPoolSchema = z.strictObject({

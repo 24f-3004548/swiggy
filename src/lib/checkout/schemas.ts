@@ -33,6 +33,7 @@ const schemas = {
     .refine((body) => (body.assistance === "ALTERNATE_HUB") === (body.alternateHubId !== null)),
   // Format is checked by the database so wrong-format codes still count as attempts.
   collect: z.strictObject({ code: z.string().max(12), requestId: uuidSchema }),
+  acknowledge: z.strictObject({ requestId: uuidSchema.optional() }),
 };
 
 function parse<T>(schema: z.ZodType<T>, body: unknown, message: string): T {
@@ -53,6 +54,10 @@ export const parsePickupUpdate = (body: unknown): PickupUpdate =>
   parse(schemas.pickup, body, "Choose a pickup option. An alternate hub needs a hub ID.");
 export const parsePickupCollect = (body: unknown): PickupCollect =>
   parse(schemas.collect, body, "Enter the six-digit pickup code.");
+
+/** Accepts `{}` or `{ requestId }`; acknowledging is idempotent. */
+export const parseAcknowledge = (body: unknown): { requestId?: string } =>
+  parse(schemas.acknowledge, body, "Send an empty body or a request ID.");
 
 export function parseOrderId(id: string): string {
   const result = uuidSchema.safeParse(id);

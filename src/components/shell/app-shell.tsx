@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { ProfileRow } from "@/components/profile/profile-menu";
 import { AccountStatus } from "./account-status";
 import { HeaderSearch } from "./header-search";
 import { HubSwitcher } from "./hub-switcher";
@@ -15,33 +16,43 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border px-4 py-5 lg:flex">
-          <div className="px-3">
+      <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+        {/* Fixed height: the nav scrolls on its own and the profile row stays at the bottom. */}
+        <aside className="sticky top-0 hidden h-dvh flex-col overflow-hidden border-r border-border bg-sidebar lg:flex">
+          <div className="px-5 pt-4">
             <Wordmark />
           </div>
-          <div className="mt-8">
+          <div className="mt-2 px-3">
+            <Suspense fallback={<div aria-hidden="true" className="h-[52px] rounded-xl bg-surface" />}>
+              <HubSwitcher variant="sidebar" />
+            </Suspense>
+          </div>
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
             <SidebarNav />
           </div>
-          <div className="mt-auto">
+          <div className="space-y-2 border-t border-border px-3 pt-3 pb-3">
+            <ProfileRow />
             <AccountStatus />
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-20 border-b border-border bg-background">
-            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <header className="sticky top-0 z-20 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
               <div className="lg:hidden">
                 <Wordmark />
               </div>
-              <div className="flex min-w-0 justify-end lg:flex-1 lg:justify-start">
-                <Suspense fallback={<div aria-hidden="true" className="h-10 w-36 rounded-lg bg-surface" />}>
+              {/* The sidebar carries the campus selector on desktop. */}
+              <div className="flex min-w-0 flex-1 justify-end lg:hidden">
+                <Suspense fallback={<div aria-hidden="true" className="h-10 w-32 rounded-lg bg-surface" />}>
                   <HubSwitcher />
                 </Suspense>
               </div>
-              <Suspense fallback={null}>
-                <HeaderSearch />
-              </Suspense>
+              <div className="hidden min-w-0 md:block md:w-72 lg:w-auto lg:flex-1">
+                <Suspense fallback={null}>
+                  <HeaderSearch />
+                </Suspense>
+              </div>
               <HeaderCart />
             </div>
           </header>

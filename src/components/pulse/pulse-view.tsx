@@ -12,6 +12,7 @@ import { api } from "@/lib/client/api";
 import type { Pool, PulseEvent } from "@/lib/client/pool-types";
 import type { PoolsAdapter } from "@/lib/client/pools";
 import type { Campus, Hub } from "@/lib/demo/fixture";
+import { hubLabelById } from "@/lib/client/campus";
 
 type HubFeed = { hub: Hub; events: PulseEvent[]; pools: Pool[]; names: Map<string, string> };
 type FeedState =
@@ -166,7 +167,7 @@ function CampusPulse({ campus, current }: { campus: Campus; current: Hub }) {
                   <span className="font-semibold">{name}</span>
                 </p>
                 <p className="text-sm text-secondary">
-                  {hub.name}
+                  {hubLabelById(hub.id)}
                   {hub.id === current.id ? " · your hub" : ""} ·{" "}
                   <time dateTime={event.occurredAt}>{age(event.occurredAt, nowMs)}</time>
                 </p>

@@ -1,17 +1,22 @@
-import type { User } from "@supabase/supabase-js";
 import { z } from "zod";
 import { assertSameOrigin, getAccount, handle, json, readJson } from "@/lib/marketplace/api";
 import { MarketplaceError } from "@/lib/marketplace/errors";
 import { fetchPreferences } from "@/lib/marketplace/repository";
+import { RateLimiter } from "@/lib/food-guide/provider";
+import { fetchAccess } from "@/lib/operations/access";
+import { fetchProfileSummary } from "@/lib/profile/repository";
+import { clientAddress, takeLimit } from "@/lib/operations/rate-limit";
+
+// Per-instance fallback for sign-in attempts per address.
+const signInLimiter = new RateLimiter(10, 60_000);
 import type { Session } from "@/lib/marketplace/types";
 
-const DEMO_SESSION: Session = { mode: "demo", signedIn: false, preferences: null, userId: null, role: null };
-const SIGNED_OUT: Session = { mode: "account", signedIn: false, preferences: null, userId: null, role: null };
-
-// Authorization data lives in app_metadata, which students cannot edit.
-const roleOf = (user: User): "student" | "admin" =>
-  user.app_metadata?.role === "admin" ? "admin" : "student";
-
+const DEMO_SESSION: Session = {
+  mode: "demo", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null, displayName: null,
+};
+const SIGNED_OUT: Session = {
+  mode: "account", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null, displayName: null,
+};
 const credentialsSchema = z.strictObject({
   email: z.email().max(254),
   password: z.string().min(1).max(128),
@@ -26,12 +31,18 @@ export async function GET() {
     const account = await getAccount();
     if (!account.configured) return json(DEMO_SESSION);
     if (!account.user) return json(SIGNED_OUT);
+    const [preferences, access, profile] = await Promise.all([
+      fetchPreferences(account.supabase, account.user.id),
+      fetchAccess(account.supabase, account.user),
+      fetchProfileSummary(account.supabase, account.user.id),
+    ]);
     const session: Session = {
       mode: "account",
       signedIn: true,
-      preferences: await fetchPreferences(account.supabase, account.user.id),
+      preferences,
       userId: account.user.id,
-      role: roleOf(account.user),
+      ...access,
+      displayName: profile.displayName,
     };
     return json(session);
   });
@@ -48,6 +59,18 @@ export async function POST(request: Request) {
         "Accounts are not available. Continue in demo mode.",
       );
     }
+    const allowed = await takeLimit({
+      scope: "sign_in",
+      limit: 10,
+      windowSeconds: 60,
+      supabase: account.supabase,
+      userId: null,
+      address: clientAddress(request),
+      fallback: signInLimiter,
+    });
+    if (!allowed) {
+      throw new MarketplaceError("rate_limited", "Too many attempts. Wait a minute and try again.");
+    }
     const parsed = credentialsSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       throw new MarketplaceError("invalid_request", "Enter an email address and password.");
@@ -61,12 +84,18 @@ export async function POST(request: Request) {
       throw new MarketplaceError("invalid_credentials", "That email and password do not match.");
     }
 
+    const [preferences, access, profile] = await Promise.all([
+      fetchPreferences(account.supabase, data.user.id),
+      fetchAccess(account.supabase, data.user),
+      fetchProfileSummary(account.supabase, data.user.id),
+    ]);
     const session: Session = {
       mode: "account",
       signedIn: true,
-      preferences: await fetchPreferences(account.supabase, data.user.id),
+      preferences,
       userId: data.user.id,
-      role: roleOf(data.user),
+      ...access,
+      displayName: profile.displayName,
     };
     return json(session);
   });

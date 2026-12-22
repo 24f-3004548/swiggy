@@ -35,3 +35,7 @@ npm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Generated browser audit screenshots
+/docs/audit/screens/
+/docs_audit/

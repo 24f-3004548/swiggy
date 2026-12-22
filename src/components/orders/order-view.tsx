@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import { Check, ChevronLeft, Eye, EyeOff, MapPin, ShoppingBag, Store } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
+import { OrderBaggy } from "@/components/mascots/placements";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
 import { RequireHub } from "@/components/marketplace/require-hub";
+import { Artifact } from "@/components/artifacts/artifact";
 import { StatePanel } from "@/components/ui/state-panel";
 import type { Order, OrderStatus, PickupAssistance } from "@/lib/client/order-types";
 import { DEMO_CAMPUS } from "@/lib/demo/fixture";
@@ -57,6 +59,14 @@ function OrderHistory() {
         Orders
         {list.adapter?.kind === "demo" ? <DemoBadge label="Simulated orders" /> : null}
       </h1>
+      <p className="mt-2 flex flex-wrap gap-x-5 text-[15px]">
+        <Link href="/zero-wait" className="inline-flex h-11 items-center font-medium underline underline-offset-4 hover:text-secondary">
+          Scheduled pickups
+        </Link>
+        <Link href="/routines" className="inline-flex h-11 items-center font-medium underline underline-offset-4 hover:text-secondary">
+          Routines
+        </Link>
+      </p>
     </header>
   );
   if (!list.data) {
@@ -77,6 +87,7 @@ function OrderHistory() {
         {header}
         <StatePanel
           title="Your orders will appear here after checkout."
+          artifact="food-container"
           body="Join a pool, and when it locks you'll confirm your share and pay."
           action={{ label: "Explore food", href: "/explore" }}
           secondary={{ label: "See pools", href: "/pools" }}
@@ -179,6 +190,7 @@ function OrderPage({ id }: { id: string }) {
         {o.status !== "COMPLETED" && o.status !== "AT_HUB" && o.estimatedArrival ? (
           <p className="mt-1 text-[15px] text-secondary">Estimated at {o.hub.name} by {clock(o.estimatedArrival)}</p>
         ) : null}
+        <OrderBaggy orderId={o.id} status={o.status} className="mt-3" />
       </header>
 
       {order.reconnecting ? (
@@ -194,6 +206,7 @@ function OrderPage({ id }: { id: string }) {
         </div>
         <div className="space-y-6">
           <Tracking order={o} restaurant={restaurant} />
+          <Adjustments order={o} pending={order.pending === "acknowledge"} onAcknowledge={order.acknowledge} />
           {o.status === "AT_HUB" ? <Handoff order={o} pending={order.pending === "collect"} onCollect={order.collect} /> : null}
           <NoticeBox notice={order.notice} />
           <section aria-labelledby="payment-title" className="rounded-2xl border border-border p-5 sm:p-6">
@@ -214,15 +227,61 @@ function OrderPage({ id }: { id: string }) {
 }
 
 /** Hub first, then bag tag, then the private code. */
+/** Items the restaurant removed after payment. The student confirms before collecting. */
+function Adjustments({ order: o, pending, onAcknowledge }: { order: Order; pending: boolean; onAcknowledge: () => Promise<boolean> }) {
+  if (o.adjustments.length === 0) return null;
+  const unseen = o.adjustments.some((a) => !a.acknowledged);
+  return (
+    <section aria-labelledby="adjustments-title" className={`rounded-2xl border p-5 sm:p-6 ${unseen ? "border-warning" : "border-border"}`}>
+      <h2 id="adjustments-title" className="text-lg font-semibold tracking-tight">
+        {o.adjustments.length === 1 ? "An item was removed" : "Items were removed"}
+      </h2>
+      <p className="mt-1 text-[15px] text-secondary">
+        The restaurant ran out after you paid. Your total only goes down. Refunds are simulated.
+      </p>
+      <ul className="mt-4 divide-y divide-border">
+        {o.adjustments.map((a) => (
+          <li key={`${a.itemId}-${a.createdAt}`} className="flex justify-between gap-4 py-2 text-[15px]">
+            <span>{a.name}</span>
+            <span className="tabular-nums">−{formatRupees(a.refundPaise)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 flex justify-between gap-4 border-t border-border pt-3 font-semibold tabular-nums">
+        <span>Refunded</span>
+        <span>{formatRupees(o.refundedPaise)}</span>
+      </p>
+      {unseen ? (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void onAcknowledge()}
+          className="mt-4 inline-flex h-11 items-center rounded-xl bg-foreground px-5 text-[15px] font-semibold text-background transition-colors hover:bg-foreground/85 disabled:cursor-wait disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "OK, I've seen this"}
+        </button>
+      ) : (
+        <p className="mt-3 text-sm text-secondary">You confirmed this change.</p>
+      )}
+    </section>
+  );
+}
+
 function PickupCard({ order: o }: { order: Order }) {
   const [shown, setShown] = useState(false);
   const collected = o.collectedAt !== null;
   return (
-    <section aria-labelledby="pickup-title" className="rounded-3xl border border-foreground p-5 sm:p-6">
-      <h2 id="pickup-title" className="text-sm font-medium text-secondary">
+    <section aria-labelledby="pickup-title" className="relative rounded-3xl border border-foreground p-5 sm:p-6">
+      {/* The ticket while the bag is on its way; a receipt once it's collected. */}
+      <Artifact
+        name={collected || o.status === "COMPLETED" ? "receipt" : "pickup-ticket"}
+        size={48}
+        className="absolute top-4 right-4 sm:top-5 sm:right-5"
+      />
+      <h2 id="pickup-title" className="pr-14 text-sm font-medium text-secondary">
         Pick up at
       </h2>
-      <p className="mt-1 flex items-start gap-2 text-2xl font-semibold tracking-tight">
+      <p className="mt-1 flex items-start gap-2 pr-14 text-2xl font-semibold tracking-tight">
         <MapPin aria-hidden="true" className="mt-1 size-5 shrink-0" />
         {o.hub.name}
       </p>
@@ -236,7 +295,7 @@ function PickupCard({ order: o }: { order: Order }) {
         <div>
           <dt className="text-sm text-secondary">Pickup code</dt>
           <dd className={`mt-1 text-3xl font-semibold tracking-[0.2em] tabular-nums ${collected ? "text-secondary line-through" : ""}`}>
-            {shown || collected ? o.pickupCode : "••••"}
+            {collected ? "Used" : shown ? o.pickupCode : "••••"}
           </dd>
         </div>
       </dl>
@@ -411,7 +470,7 @@ function Tracking({ order: o, restaurant }: { order: Order; restaurant: string }
               <span
                 key={i}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold ${
-                  mine ? "bg-brand text-white" : "bg-surface text-secondary"
+                  mine ? "bg-brand text-white dark:text-[#141414]" : "bg-surface text-secondary"
                 }`}
               >
                 <ShoppingBag className="size-3.5" />

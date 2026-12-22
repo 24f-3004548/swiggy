@@ -286,8 +286,8 @@ select is(
      where o.pool_id = (select id from ids where name = 'pool')),
   'successful simulated payments equal the order total');
 select ok(
-  (select bool_and(pickup_code ~ '^[0-9]{6}$') and count(distinct bag_tag) = 2
-     from public.order_bags where order_id = (select id from ids where name = 'order')),
+  (select bool_and(quad_private.bag_code(b) ~ '^[0-9]{6}$') and count(distinct b.bag_tag) = 2
+     from public.order_bags b where b.order_id = (select id from ids where name = 'order')),
   'each bag has a private six-digit code and its own tag');
 select is(
   (select count(*)::int from public.cart_items ci join public.carts c on c.id = ci.cart_id
@@ -299,8 +299,8 @@ select is(
   '["veg-dum-biryani"]'::jsonb, 'A''s cart, edited after lock, is preserved');
 
 create temporary table codes on commit drop as
-  select case user_id when :a then 'a' else 'b' end as who, pickup_code as code
-  from public.order_bags where order_id = (select id from ids where name = 'order');
+  select case b.user_id when :a then 'a' else 'b' end as who, quad_private.bag_code(b) as code
+  from public.order_bags b where b.order_id = (select id from ids where name = 'order');
 grant select on codes to authenticated;
 
 -- ---------------------------------------------------------------- orders and pickup

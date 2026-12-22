@@ -290,10 +290,13 @@ function guideResponse(overrides: Record<string, unknown> = {}) {
     intent: {
       budgetPaise: null, dietary: null, categories: [], restaurantIds: [], terms: [], spicy: null,
       highProtein: false, filling: false, poolOnly: false, zeroDelivery: false, groupSize: null, hubId: null, sort: "best",
+      campusId: null, mentionedHubIds: [], mealTime: null, wantsSchedule: false,
     },
     understood: ["Gate 2"],
     message: "One option at Gate 2.",
     clarification: null,
+    campusMismatch: null,
+    hubAmbiguity: null,
     results: [
       {
         itemId: "spicy-paneer-rice-bowl",
@@ -379,5 +382,168 @@ test.describe("food guide, mocked", () => {
     await page.goto("/food-guide");
     await ask(page, "Something spicy");
     await expect(main(page).getByRole("alert")).toContainText("Too many searches at once");
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+async function seedTiss(page: Page, hubId = "tiss-main-gate") {
+  await page.addInitScript((hub) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(
+      "quad:preferences",
+      JSON.stringify({ version: 1, campusId: "tiss-main", hubId: hub, dietary: null, budgetPaise: null }),
+    );
+  }, hubId);
+}
+
+test.describe("food guide, TISS campus", () => {
+  test("offers campus starter prompts on a TISS campus only", async ({ page }) => {
+    await seedTiss(page);
+    await page.goto("/food-guide");
+    const prompts = main(page).getByRole("region", { name: "Around campus" });
+    for (const q of [
+      "Lunch before my next lecture",
+      "Hostel 3 ke liye ₹150 mein kuch bata",
+      "New Campus mein chai",
+      "Amphitheatre ke paas pool hai?",
+      "Schedule lunch at 1 PM",
+      "Something vegetarian at Main Gate",
+    ]) {
+      await expect(prompts.getByRole("button", { name: q })).toBeVisible();
+    }
+    await expect(main(page)).toContainText("Ask for a meal at Main Campus · Main Gate");
+  });
+
+  test("a campus mismatch explains the difference and never switches without confirmation (mocked)", async ({ page }) => {
+    await seedTiss(page);
+    await page.route("**/api/food-guide", (route) =>
+      route.fulfill({
+        json: guideResponse({
+          campusMismatch: { mentionedCampusId: "tiss-new", mentionedHubId: "tiss-new-hostel-5", currentCampusId: "tiss-main" },
+        }),
+      }),
+    );
+    await page.goto("/food-guide");
+    await ask(page, "Hostel 5 ke paas kuch spicy");
+    await expect(main(page)).toContainText("You're set to Main Campus · Main Gate. Hostel 5 is on New Campus.");
+    // The mismatch notice adds no extra articles: results stay countable.
+    await expect(cards(page)).toHaveCount(1);
+
+    await main(page).getByRole("button", { name: "Switch to New Campus · Hostel 5" }).click();
+    // Nothing has changed yet.
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("quad:preferences")!).hubId)).toBe("tiss-main-gate");
+    await expect(main(page).getByRole("button", { name: "Confirm switch" })).toBeFocused();
+    await main(page).getByRole("button", { name: "Cancel" }).click();
+    await main(page).getByRole("button", { name: "Keep Main Campus" }).click();
+    await expect(main(page)).toContainText("Keeping Main Campus · Main Gate.");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("quad:preferences")!).campusId)).toBe("tiss-main");
+  });
+
+  test("confirming a campus switch moves pickup and asks again there (mocked)", async ({ page }) => {
+    await seedTiss(page);
+    await page.route("**/api/food-guide", (route) =>
+      route.fulfill({
+        json: guideResponse({
+          campusMismatch: { mentionedCampusId: "tiss-new", mentionedHubId: "tiss-new-hostel-5", currentCampusId: "tiss-main" },
+        }),
+      }),
+    );
+    await page.goto("/food-guide");
+    await ask(page, "Hostel 5 ke paas kuch spicy");
+    await main(page).getByRole("button", { name: "Switch to New Campus · Hostel 5" }).click();
+    await main(page).getByRole("button", { name: "Confirm switch" }).click();
+    await expect(main(page)).toContainText("Ask for a meal at New Campus · Hostel 5");
+    await expect(main(page).getByRole("heading", { name: "“Hostel 5 ke paas kuch spicy”" })).toBeVisible();
+    const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem("quad:preferences")!));
+    expect(prefs).toMatchObject({ campusId: "tiss-new", hubId: "tiss-new-hostel-5" });
+  });
+
+  test("scheduling: demo windows link to Zero-Wait and reserve nothing", async ({ page }) => {
+    await seedTiss(page);
+    await page.goto("/food-guide");
+    await ask(page, "Schedule lunch at 1 PM");
+    const windows = main(page).getByRole("region", { name: "Zero-Wait windows at Main Campus · Main Gate" });
+    await expect(windows).toContainText("Estimated");
+    await expect(windows).toContainText("Closest to 1:00 pm");
+    const links = windows.getByRole("link", { name: /Review and reserve/ });
+    await expect(links.first()).toBeVisible();
+    expect(await links.count()).toBeLessThanOrEqual(3);
+    await expect(windows).toContainText(/Estimated arrival/);
+    // 1:00 pm is nearly full in the simulation, so it is marked as such.
+    await expect(windows).toContainText("Few left");
+    const href = await links.first().getAttribute("href");
+    expect(href).toMatch(/^\/zero-wait\?restaurant=[a-z-]+&hub=tiss-main-gate&time=\d{2}(:|%3A)\d{2}&date=\d{4}-\d{2}-\d{2}$/);
+
+    const reservations = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("quad:demo-zero-wait:demo") ?? "null")?.reservations?.length ?? 0);
+    expect(await reservations()).toBe(0);
+    await links.first().click();
+    await expect(page).toHaveURL(/\/zero-wait\?/);
+    await expect(main(page).getByRole("heading", { level: 1, name: /Zero-Wait/ })).toBeVisible();
+    expect(await reservations()).toBe(0);
+  });
+
+  test("scheduling: server windows show Few left and never reserve (mocked)", async ({ page }) => {
+    await seedTiss(page);
+    const start = new Date(Date.now() + 2 * 60 * 60_000);
+    start.setUTCSeconds(0, 0);
+    const iso = (offsetMin: number) => new Date(start.getTime() + offsetMin * 60_000).toISOString();
+    await page.route("**/api/food-guide", (route) =>
+      route.fulfill({
+        json: guideResponse({
+          intent: { ...guideResponse().intent, wantsSchedule: true, desiredTime: "13:00", mealTime: "lunch" },
+          zeroWaitWindows: [
+            {
+              id: "s1", slotId: "s1", hubId: "tiss-main-gate", campusId: "tiss-main", restaurantId: "desi-thali-house",
+              restaurantName: "Desi Thali House", startsAt: iso(0), endsAt: iso(10),
+              estimatedArrival: { from: iso(-4), to: iso(6) }, status: "limited", remaining: 2, desiredTime: "13:00",
+              estimatedTotalPaise: 14000, verified: true, simulated: true,
+            },
+          ],
+        }),
+      }),
+    );
+    await page.goto("/food-guide");
+    await ask(page, "Schedule lunch at 1 PM");
+    const windows = main(page).getByRole("region", { name: "Zero-Wait windows at Main Campus · Main Gate" });
+    await expect(windows).toContainText("Desi Thali House");
+    await expect(windows).toContainText("Few left");
+    await expect(windows.getByRole("link", { name: /Review and reserve/ })).toHaveAttribute(
+      "href",
+      /\/zero-wait\?restaurant=desi-thali-house&hub=tiss-main-gate&time=/,
+    );
+    await expect(windows.getByRole("button")).toHaveCount(0);
+  });
+
+  test("an ambiguous Main Gate asks which campus (mocked)", async ({ page }) => {
+    await seedTiss(page);
+    const queries: string[] = [];
+    await page.route("**/api/food-guide", async (route) => {
+      queries.push((route.request().postDataJSON() as { query: string }).query);
+      await route.fulfill({
+        json: guideResponse({
+          hubAmbiguity: {
+            label: "Main Gate",
+            options: [
+              { hubId: "tiss-main-gate", campusId: "tiss-main", label: "Main Campus · Main Gate" },
+              { hubId: "tiss-new-gate", campusId: "tiss-new", label: "New Campus · Main Gate" },
+            ],
+          },
+          followUps: [
+            { label: "Main Campus · Main Gate", query: "Main Campus" },
+            { label: "New Campus · Main Gate", query: "New Campus" },
+          ],
+        }),
+      });
+    });
+    await page.goto("/food-guide");
+    await ask(page, "Main gate pe chai");
+    const choice = main(page).getByRole("group", { name: "Which Main Gate?" });
+    await expect(choice.getByRole("button")).toHaveCount(2);
+    await expect(main(page).getByRole("group", { name: "Refine" })).toHaveCount(0);
+    await choice.getByRole("button", { name: "New Campus · Main Gate" }).click();
+    await expect.poll(() => queries.at(-1)).toBe("New Campus");
   });
 });

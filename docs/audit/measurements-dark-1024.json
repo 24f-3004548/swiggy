@@ -1,0 +1,209 @@
+[
+ {
+  "width": 1024,
+  "page": "/",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 144,
+  "cls": 0,
+  "smallTargets": 10
+ },
+ {
+  "width": 1024,
+  "page": "/explore",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 104,
+  "cls": 0,
+  "smallTargets": 9
+ },
+ {
+  "width": 1024,
+  "page": "/food-guide",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 80,
+  "cls": 0.019,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/restaurant/midnight-biryani",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 104,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/cart",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 84,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/pools",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 84,
+  "cls": 0,
+  "smallTargets": 2
+ },
+ {
+  "width": 1024,
+  "page": "/orders",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 60,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/zero-wait",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 60,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/routines",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 452,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/dine-together",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 64,
+  "cls": 0,
+  "smallTargets": 5
+ },
+ {
+  "width": 1024,
+  "page": "/circles",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 76,
+  "cls": 0,
+  "smallTargets": 6
+ },
+ {
+  "width": 1024,
+  "page": "/campus",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 76,
+  "cls": 0.003,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/discover",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 36,
+  "cls": 0.014,
+  "smallTargets": 1
+ },
+ {
+  "width": 1024,
+  "page": "/login",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 92,
+  "cls": 0,
+  "smallTargets": 2
+ },
+ {
+  "width": 1024,
+  "page": "/onboarding",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 76,
+  "cls": 0.01,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/admin",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 52,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/admin/hubs",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 56,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/vendor",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 36,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/staff",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 48,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/ambassador",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 48,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/settings/social",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 48,
+  "cls": 0,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/settings",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 64,
+  "cls": 0.01,
+  "smallTargets": 0
+ },
+ {
+  "width": 1024,
+  "page": "/credits",
+  "theme": "dark",
+  "overflow": 0,
+  "lcp": 60,
+  "cls": 0,
+  "smallTargets": 76
+ }
+]

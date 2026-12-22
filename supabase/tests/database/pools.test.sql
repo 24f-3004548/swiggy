@@ -61,7 +61,7 @@ insert into ids
 select is(
   public.get_pool((select id from ids where name = 'pool1')) -> 'pool'
     #- '{id}' #- '{closesAt}',
-  '{"hubId": "gate-2", "checkoutStatus": null, "status": "OPEN", "joined": true, "canJoin": false, "version": 1,
+  '{"hubId": "gate-2", "simulated": false, "checkoutStatus": null, "status": "OPEN", "joined": true, "canJoin": false, "version": 1,
     "capacity": 2, "participants": 1, "restaurantId": "midnight-biryani"}'::jsonb,
   'creator is the first member');
 select ok(
@@ -117,7 +117,7 @@ select is((select count(*)::int from public.pool_members), 0, 'B cannot see A''s
 select ok((select count(*) from public.pools) >= 1, 'B can read aggregate pool summaries');
 select is(
   public.list_pools('gate-2') #> '{pools,0}' #- '{id}' #- '{closesAt}',
-  '{"hubId": "gate-2", "checkoutStatus": null, "status": "OPEN", "joined": false, "canJoin": true, "version": 1,
+  '{"hubId": "gate-2", "simulated": false, "checkoutStatus": null, "status": "OPEN", "joined": false, "canJoin": true, "version": 1,
     "capacity": 2, "participants": 1, "restaurantId": "midnight-biryani"}'::jsonb,
   'B sees an aggregate summary and can join');
 
@@ -138,7 +138,7 @@ insert into ids values ('rb', gen_random_uuid());
 select is(
   public.join_pool((select id from ids where name = 'pool1'), 1, (select id from ids where name = 'rb'))
     #> '{pool}' #- '{id}' #- '{closesAt}',
-  '{"hubId": "gate-2", "checkoutStatus": null, "status": "OPEN", "joined": true, "canJoin": false, "version": 2,
+  '{"hubId": "gate-2", "simulated": false, "checkoutStatus": null, "status": "OPEN", "joined": true, "canJoin": false, "version": 2,
     "capacity": 2, "participants": 2, "restaurantId": "midnight-biryani"}'::jsonb,
   'B joins: two participants, version 2');
 select is(
@@ -182,7 +182,7 @@ select throws_ok(
 select is(
   public.leave_pool((select id from ids where name = 'pool1'), 2, (select id from ids where name = 'rl'))
     #> '{pool}' #- '{id}' #- '{closesAt}',
-  '{"hubId": "gate-2", "checkoutStatus": null, "status": "OPEN", "joined": false, "canJoin": true, "version": 3,
+  '{"hubId": "gate-2", "simulated": false, "checkoutStatus": null, "status": "OPEN", "joined": false, "canJoin": true, "version": 3,
     "capacity": 2, "participants": 1, "restaurantId": "midnight-biryani"}'::jsonb,
   'full pools allow departures and reopen a seat');
 select is(
@@ -243,7 +243,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', :c, 'role', 'authenticated')::text, true);
 select is(
   public.get_pool((select id from ids where name = 'pool2')) #> '{pool}' #- '{id}' #- '{closesAt}',
-  '{"hubId": "gate-2", "checkoutStatus": "AWAITING_CONFIRMATION", "status": "LOCKED", "joined": true, "canJoin": false, "version": 4,
+  '{"hubId": "gate-2", "simulated": false, "checkoutStatus": "AWAITING_CONFIRMATION", "status": "LOCKED", "joined": true, "canJoin": false, "version": 4,
     "capacity": 3, "participants": 3, "restaurantId": "campus-dosa-co"}'::jsonb,
   'at the deadline a pool of two or more locks');
 select throws_ok(

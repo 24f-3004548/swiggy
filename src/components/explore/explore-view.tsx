@@ -1,5 +1,6 @@
 "use client";
 
+import { hubLabelById } from "@/lib/client/campus";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -133,7 +134,7 @@ function ExploreForHub({ hub, preferences }: { hub: Hub; preferences: Preference
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Explore</h1>
         <DemoBadge />
         <p className="w-full text-[15px] text-secondary">
-          Food for pickup at {hub.name}. Not sure what you want?{" "}
+          Food for pickup at {hubLabelById(hub.id)}. Not sure what you want?{" "}
           <Link href="/food-guide" className="font-medium text-foreground underline underline-offset-4">
             Ask Food Guide
           </Link>
@@ -280,7 +281,7 @@ function Results({
     return (
       <div className="mt-8">
         <StatePanel
-          title={`No restaurants deliver to ${hub.name} yet`}
+          title={`No restaurants deliver to ${hubLabelById(hub.id)} yet`}
           body="Try another pickup hub on this campus."
           action={{ label: "Change pickup hub", href: "/onboarding" }}
         />
@@ -384,7 +385,7 @@ function Results({
         <div className="mt-8">
           <StatePanel
             title="No meals match these filters."
-            body={`Nothing at ${hub.name} fits this combination right now. Food Guide can suggest something close.`}
+            body={`Nothing at ${hubLabelById(hub.id)} fits this combination right now. Food Guide can suggest something close.`}
             action={{ label: "Clear filters", onClick: clearAll }}
             secondary={{
               label: "Ask Food Guide",

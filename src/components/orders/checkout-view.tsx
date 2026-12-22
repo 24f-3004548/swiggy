@@ -555,7 +555,7 @@ function Withdraw({ checkout: c, busy, onWithdraw }: { checkout: Checkout; busy:
         ref={dialogRef}
         aria-labelledby="withdraw-title"
         onClose={() => triggerRef.current?.focus()}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-background p-6 text-foreground"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-raised p-6 text-foreground"
       >
         <h2 id="withdraw-title" className="text-xl font-semibold tracking-tight">
           Withdraw from this order?
@@ -584,7 +584,7 @@ function Withdraw({ checkout: c, busy, onWithdraw }: { checkout: Checkout; busy:
               setWorking(false);
               dialogRef.current?.close();
             }}
-            className="inline-flex h-11 items-center rounded-xl bg-error px-4 text-[15px] font-semibold text-white hover:bg-error/90 disabled:opacity-70"
+            className="inline-flex h-11 items-center rounded-xl bg-error px-4 text-[15px] font-semibold text-white dark:text-[#141414] hover:bg-error/90 disabled:opacity-70"
           >
             {working ? "Withdrawing…" : "Withdraw"}
           </button>

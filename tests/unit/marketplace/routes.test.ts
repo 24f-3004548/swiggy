@@ -92,7 +92,7 @@ describe("demo mode without Supabase configuration", () => {
   it("reports a demo session", async () => {
     expect(await read(await getSession())).toEqual({
       status: 200,
-      body: { mode: "demo", signedIn: false, preferences: null, userId: null, role: null },
+      body: { mode: "demo", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null, displayName: null },
       cache: "private, no-store",
     });
     expect((await read(await deleteSession(request("/api/session", { method: "DELETE" })))).body).toEqual({
@@ -101,6 +101,9 @@ describe("demo mode without Supabase configuration", () => {
       preferences: null,
       userId: null,
       role: null,
+      roles: [],
+      scope: null,
+      displayName: null,
     });
   });
 
@@ -157,6 +160,9 @@ describe("accounts configured, signed out", () => {
       preferences: null,
       userId: null,
       role: null,
+      roles: [],
+      scope: null,
+      displayName: null,
     });
     expect((await read(await getCatalog(request("/api/catalog?hubId=gate-2")))).status).toBe(200);
   });
@@ -197,13 +203,32 @@ describe("accounts configured, signed out", () => {
 
 describe("accounts configured, signed in", () => {
   it("returns the verified user ID for private browser-state scoping", async () => {
-    createClient.mockResolvedValue(fakeClient({ user: USER }));
+    const empty = { roles: [], campusIds: [], hubIds: [], restaurantIds: [] };
+    createClient.mockResolvedValue(fakeClient({ user: USER, rpc: { data: empty, error: null } }));
     const response = await read(await getSession());
     expect(response.body).toMatchObject({
       mode: "account",
       signedIn: true,
       userId: USER.id,
       role: "student",
+      roles: ["student"],
+      scope: null,
+    });
+  });
+
+  it("reports server-assigned operator roles and never reads user_metadata", async () => {
+    const assigned = { roles: ["staff"], campusIds: ["quad-demo-campus"], hubIds: ["gate-2"], restaurantIds: [] };
+    const client = fakeClient({
+      user: { ...USER, user_metadata: { role: "admin" } } as typeof USER,
+      rpc: { data: assigned, error: null },
+    });
+    createClient.mockResolvedValue(client);
+    const response = await read(await getSession());
+    expect(client.rpc).toHaveBeenCalledWith("my_roles", {});
+    expect(response.body).toMatchObject({
+      role: "staff",
+      roles: ["student", "staff"],
+      scope: { campusIds: ["quad-demo-campus"], hubIds: ["gate-2"], restaurantIds: [] },
     });
   });
 
@@ -341,7 +366,7 @@ describe("accounts configured, signed in", () => {
     const client = fakeClient({ user: USER });
     createClient.mockResolvedValue(client);
     const response = await read(await deleteSession(request("/api/session", { method: "DELETE" })));
-    expect(response.body).toEqual({ mode: "account", signedIn: false, preferences: null, userId: null, role: null });
+    expect(response.body).toEqual({ mode: "account", signedIn: false, preferences: null, userId: null, role: null, roles: [], scope: null, displayName: null });
     expect(client.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 });

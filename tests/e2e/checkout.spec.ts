@@ -376,6 +376,8 @@ test.describe("account checkout, mocked", () => {
             paymentReference: "SIM-ABCD1234",
             bagTag: "Q-42",
             pickupCode: "5831",
+            adjustments: [],
+            refundedPaise: 0,
             collectedAt: null,
             pickupAttemptsRemaining: 5,
             pickupAssistance: "NONE",

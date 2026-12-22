@@ -24,7 +24,9 @@ export type SarvamClientOptions = {
 };
 
 // Shared by every request on this instance. Sarvam limits are per account.
-const defaultLimiter = new RateLimiter(20, 60_000);
+// A Hinglish search makes two calls (intent and reply), so this allows about
+// 30 searches a minute per instance before the rules engine answers alone.
+const defaultLimiter = new RateLimiter(60, 60_000);
 
 function classify(status: number): ProviderError {
   if (status === 401 || status === 403) return new ProviderError("unauthorized", status);

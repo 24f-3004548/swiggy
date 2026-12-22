@@ -3,55 +3,55 @@ import { z } from "zod";
 /** The part of an OpenAI-compatible chat completion response we read. */
 export const chatCompletionSchema = z.object({
   choices: z
-    .array(z.object({ message: z.object({ content: z.string().nullable() }) }))
+    .array(
+      z.object({
+        message: z.object({ content: z.string().nullable() }),
+        finish_reason: z.string().nullable().optional(),
+      }),
+    )
     .min(1),
 });
 
 /**
- * Model-extracted intent. Every field is optional and nullable; values are
- * checked against the catalog vocabulary before use. Money is whole rupees
- * here and converted to paise in code.
+ * Model-extracted intent, one schema per field. Each field is validated on its
+ * own so one bad value drops that field rather than the whole answer. Money is
+ * whole rupees here and converted to paise in code.
+ *
+ * The model is deliberately not asked for categories, restaurants, meal
+ * attributes or pool preference: live testing showed it invents them (it read
+ * "roommate ke saath" as a pool request). Food words come back as
+ * `terms` and are mapped through the rules vocabulary in code.
  */
-export const modelIntentSchema = z.object({
-  budgetRupees: z.number().int().min(20).max(5000).nullable().optional(),
-  dietary: z.enum(["vegetarian", "eggetarian", "vegan", "jain"]).nullable().optional(),
-  categories: z.array(z.string().max(40)).max(6).nullable().optional(),
-  restaurantIds: z.array(z.string().max(64)).max(4).nullable().optional(),
-  terms: z.array(z.string().min(2).max(24)).max(5).nullable().optional(),
-  spicy: z.boolean().nullable().optional(),
-  highProtein: z.boolean().nullable().optional(),
-  filling: z.boolean().nullable().optional(),
-  poolOnly: z.boolean().nullable().optional(),
-  zeroDelivery: z.boolean().nullable().optional(),
-  groupSize: z.number().int().min(2).max(8).nullable().optional(),
-  sort: z.enum(["best", "cheapest"]).nullable().optional(),
-});
+export const modelIntentFields = {
+  budgetRupees: z.number().int().min(20).max(5000),
+  dietary: z.enum(["vegetarian", "eggetarian", "vegan", "jain"]),
+  spicy: z.boolean(),
+  groupSize: z.number().int().min(2).max(8),
+  sort: z.enum(["best", "cheapest"]),
+  terms: z.array(z.string()).max(8),
+} as const;
 
-export type ModelIntent = z.infer<typeof modelIntentSchema>;
+export type ModelIntent = { [K in keyof typeof modelIntentFields]?: z.infer<(typeof modelIntentFields)[K]> };
 
-/** JSON Schema sent as response_format so the model answers in this shape. */
-export function intentJsonSchema(categories: readonly string[], restaurantIds: readonly string[]) {
-  const nullable = (schema: object) => ({ anyOf: [schema, { type: "null" }] });
-  return {
-    type: "object",
-    additionalProperties: false,
-    properties: {
-      budgetRupees: nullable({ type: "integer", minimum: 20, maximum: 5000 }),
-      dietary: nullable({ type: "string", enum: ["vegetarian", "eggetarian", "vegan", "jain"] }),
-      categories: { type: "array", items: { type: "string", enum: categories }, maxItems: 6 },
-      restaurantIds: { type: "array", items: { type: "string", enum: restaurantIds }, maxItems: 4 },
-      terms: { type: "array", items: { type: "string" }, maxItems: 5 },
-      spicy: nullable({ type: "boolean" }),
-      highProtein: nullable({ type: "boolean" }),
-      filling: nullable({ type: "boolean" }),
-      poolOnly: nullable({ type: "boolean" }),
-      zeroDelivery: nullable({ type: "boolean" }),
-      groupSize: nullable({ type: "integer", minimum: 2, maximum: 8 }),
-      sort: nullable({ type: "string", enum: ["best", "cheapest"] }),
-    },
-    required: [
-      "budgetRupees", "dietary", "categories", "restaurantIds", "terms", "spicy",
-      "highProtein", "filling", "poolOnly", "zeroDelivery", "groupSize", "sort",
-    ],
-  };
+/** Pulls the first JSON object out of model text, tolerating code fences and prose. */
+export function extractJsonObject(text: string): Record<string, unknown> | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const value: unknown = JSON.parse(text.slice(start, end + 1));
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps each field that validates and drops the rest. */
+export function readModelIntent(json: Record<string, unknown>): ModelIntent {
+  const intent: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(modelIntentFields)) {
+    const parsed = schema.safeParse(json[key]);
+    if (parsed.success) intent[key] = parsed.data;
+  }
+  return intent as ModelIntent;
 }

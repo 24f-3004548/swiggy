@@ -2,6 +2,8 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import type { DietaryTag } from "@/lib/demo/fixture";
 import type { DietaryPreference } from "@/lib/demo/preferences";
 import type { QuadSupabaseClient } from "@/lib/supabase/server";
+import { hubFeeSchedule } from "@/lib/pricing/campus-schedule";
+import { fetchProfileSummary, setAppearance } from "@/lib/profile/repository";
 import { quoteCart } from "./cart";
 import { MarketplaceError } from "./errors";
 import type { Cart, CartLine, CartUpdate, Catalog, Preferences } from "./types";
@@ -32,9 +34,23 @@ export async function fetchCatalog(
 ): Promise<Catalog | undefined> {
   if (!(await hubExists(supabase, hubId))) return undefined;
 
-  const served = await supabase.from("restaurant_hubs").select("restaurant_id").eq("hub_id", hubId);
+  const served = await supabase.from("restaurant_hubs").select("restaurant_id, campus_id").eq("hub_id", hubId);
   if (served.error) fail(served.error, "served restaurants");
-  const restaurantIds = served.data.map((row) => row.restaurant_id);
+  // Hide restaurants an admin paused on this hub's campus (service area status).
+  const campusId = served.data[0]?.campus_id;
+  const paused = new Set<string>();
+  if (campusId) {
+    const areas = await supabase
+      .from("restaurant_campuses" as never)
+      .select("restaurant_id, status")
+      .eq("campus_id", campusId);
+    if (!areas.error && areas.data) {
+      for (const area of areas.data as { restaurant_id: string; status: string }[]) {
+        if (area.status !== "live") paused.add(area.restaurant_id);
+      }
+    }
+  }
+  const restaurantIds = served.data.map((row) => row.restaurant_id).filter((id) => !paused.has(id));
   if (restaurantIds.length === 0) return { restaurants: [], items: [] };
 
   const [restaurants, items] = await Promise.all([
@@ -89,11 +105,14 @@ export async function fetchPreferences(
     .maybeSingle();
   if (error) fail(error, "preferences read");
   if (!data) return null;
+  const appearance = await fetchProfileSummary(supabase, userId);
   return {
     campusId: data.campus_id,
     hubId: data.hub_id,
     dietary: data.dietary as DietaryPreference | null,
     budgetPaise: data.budget_paise,
+    language: appearance.language,
+    theme: appearance.theme,
   };
 }
 
@@ -121,15 +140,20 @@ export async function savePreferences(
     }
     fail(error, "preferences write");
   }
+  // Language and theme live with the profile; absent values stay unchanged.
+  await setAppearance(supabase, preferences.language, preferences.theme);
+  const appearance = await fetchProfileSummary(supabase, userId);
   return {
     campusId: data.campus_id,
     hubId: data.hub_id,
     dietary: data.dietary as DietaryPreference | null,
     budgetPaise: data.budget_paise,
+    language: appearance.language,
+    theme: appearance.theme,
   };
 }
 
-async function quoteLines(supabase: QuadSupabaseClient, lines: CartLine[]) {
+async function quoteLines(supabase: QuadSupabaseClient, lines: CartLine[], hubId: string) {
   if (lines.length === 0) return null;
   const { data, error } = await supabase
     .from("menu_items")
@@ -147,6 +171,7 @@ async function quoteLines(supabase: QuadSupabaseClient, lines: CartLine[]) {
       packagingPaise: row.packaging_paise,
       taxPaise: row.tax_paise,
     })),
+    await hubFeeSchedule(supabase, hubId),
   );
 }
 
@@ -175,7 +200,7 @@ export async function fetchCart(
     restaurantId: data.restaurant_id,
     lines,
     version: data.version,
-    quote: await quoteLines(supabase, lines),
+    quote: await quoteLines(supabase, lines, hubId),
   };
 }
 

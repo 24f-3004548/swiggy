@@ -1,5 +1,6 @@
 "use client";
 
+import { hubLabelById } from "@/lib/client/campus";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUp, History, RotateCcw, Search, TriangleAlert } from "lucide-react";
@@ -19,6 +20,14 @@ import {
 import type { Hub } from "@/lib/demo/fixture";
 import { formatRupees } from "@/lib/demo/format";
 import { BUDGET_OPTIONS_PAISE, DIETARY_OPTIONS } from "@/lib/demo/preferences";
+import { Mascot, type MascotMood } from "@/components/mascots/mascot";
+import {
+  CampusIntel,
+  CampusMismatchNotice,
+  HubChoice,
+  TISS_STARTERS,
+  followUpsWithoutHubChoice,
+} from "./campus-intel";
 import { GuideResultCard } from "./guide-result-card";
 import { guideDraftKey, useFoodGuide, type Turn } from "./use-food-guide";
 import { useKeyboardInset } from "./use-keyboard-inset";
@@ -51,10 +60,11 @@ export function FoodGuideView() {
   const storageScope = mode === "account" ? `account:${accountId ?? "unknown"}` : "demo";
   return (
     <RequireHub fallback={<FoodGuideSkeleton />}>
-      {({ hub }) => (
+      {({ campus, hub }) => (
         <FoodGuide
           key={`${storageScope}:${hub.id}`}
           hub={hub}
+          campusPrompts={campus.institutionId === "tiss-mumbai" ? TISS_STARTERS : []}
           mode={mode === "account" ? "account" : "demo"}
           storageScope={storageScope}
         />
@@ -88,10 +98,12 @@ function ResultSkeleton() {
 
 function FoodGuide({
   hub,
+  campusPrompts,
   mode,
   storageScope,
 }: {
   hub: Hub;
+  campusPrompts: GuideSuggestion[];
   mode: "demo" | "account";
   storageScope: string;
 }) {
@@ -176,7 +188,7 @@ function FoodGuide({
             {demoBadge ? <DemoBadge label="Demo results" /> : null}
           </h1>
           <p className="mt-1.5 max-w-xl text-[15px] text-secondary">
-            Ask for a meal at {hub.name} in English, Hindi or Hinglish. Prices and pool savings are worked out from the
+            Ask for a meal at {hubLabelById(hub.id)} in English, Hindi or Hinglish. Prices and pool savings are worked out from the
             menu, never by the Guide.
           </p>
         </div>
@@ -197,6 +209,7 @@ function FoodGuide({
       {turnCount === 0 ? (
         <StartPanel
           suggestions={suggestions}
+          campusPrompts={campusPrompts}
           recents={guide.hydrated ? guide.recents : []}
           categories={categories}
           onAsk={guide.ask}
@@ -223,6 +236,8 @@ function FoodGuide({
             <TurnView
               ref={latestTurnRef}
               turn={latestTurn}
+              hubId={hub.id}
+              demoScope={mode === "demo" ? "demo" : null}
               onAsk={guide.ask}
               onRetry={() => guide.retry(latestTurn.id)}
               onClear={guide.clear}
@@ -343,12 +358,14 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
 
 function StartPanel({
   suggestions,
+  campusPrompts,
   recents,
   categories,
   onAsk,
   onClearRecents,
 }: {
   suggestions: GuideSuggestion[] | null;
+  campusPrompts: GuideSuggestion[];
   recents: string[];
   categories: string[];
   onAsk: (query: string) => boolean;
@@ -382,6 +399,27 @@ function StartPanel({
           </div>
         )}
       </section>
+
+      {campusPrompts.length > 0 ? (
+        <section aria-labelledby="campus-prompts-title">
+          <h2 id="campus-prompts-title" className="text-lg font-semibold tracking-tight">
+            Around campus
+          </h2>
+          <ul className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            {campusPrompts.map((s) => (
+              <li key={s.query} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onAsk(s.query)}
+                  className="inline-flex min-h-11 items-center rounded-full border border-border px-4 py-2 text-left text-[15px] transition-colors hover:border-foreground active:bg-surface"
+                >
+                  {s.query}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {recents.length > 0 ? (
         <section aria-labelledby="recent-title">
@@ -456,6 +494,8 @@ function QuickFilters({ categories, onAsk }: { categories: string[]; onAsk: (que
 
 type TurnProps = {
   turn: Turn;
+  hubId: string;
+  demoScope: string | null;
   onAsk: (query: string) => boolean;
   onRetry: () => void;
   onClear: () => void;
@@ -463,18 +503,49 @@ type TurnProps = {
   ref: React.Ref<HTMLElement>;
 };
 
-function TurnView({ turn, onAsk, onRetry, onClear, onAction, ref }: TurnProps) {
+/** Chai thinks while loading and celebrates briefly when results arrive in this view. Never on errors. */
+function useGuideMascotMood(turn: Turn): MascotMood | null {
+  const [celebrating, setCelebrating] = useState<string | null>(null);
+  const seenLoading = useRef<string | null>(null);
+  const hasResults = (turn.response?.results.length ?? 0) > 0;
+  useEffect(() => {
+    if (turn.status === "loading") {
+      seenLoading.current = turn.id;
+      return;
+    }
+    // Only a turn that loaded here celebrates; restored turns stay calm.
+    if (turn.status !== "done" || seenLoading.current !== turn.id || !hasResults) return;
+    seenLoading.current = null;
+    setCelebrating(turn.id);
+    const timer = window.setTimeout(() => setCelebrating(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [turn.id, turn.status, hasResults]);
+  if (turn.status === "error") return null;
+  if (turn.status === "loading") return "think";
+  return celebrating === turn.id ? "celebrate" : "idle";
+}
+
+function TurnView({ turn, hubId, demoScope, onAsk, onRetry, onClear, onAction, ref }: TurnProps) {
   const { catalog } = useMarketplace();
   const { list } = usePools();
   const r = turn.response;
   const pools = list.status === "ready" ? list.pools : [];
+  const mood = useGuideMascotMood(turn);
 
   return (
     <section ref={ref} aria-labelledby="answer-title" className="scroll-mt-[calc(var(--nav-height)+6rem)]">
-      <p className="text-sm text-secondary">You asked</p>
-      <h2 id="answer-title" className="text-xl font-semibold tracking-tight">
-        “{turn.query}”
-      </h2>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-secondary">You asked</p>
+          <h2 id="answer-title" className="text-xl font-semibold tracking-tight">
+            “{turn.query}”
+          </h2>
+        </div>
+        {/* Fixed 56px box so the heading never shifts as the mascot appears or leaves. */}
+        <span aria-hidden="true" className="size-14 shrink-0">
+          {mood ? <Mascot character="chai" mood={mood} size={56} /> : null}
+        </span>
+      </div>
 
       {turn.status === "loading" ? (
         <div className="mt-5">
@@ -515,7 +586,15 @@ function TurnView({ turn, onAsk, onRetry, onClear, onAction, ref }: TurnProps) {
           <p aria-live="polite" className="mt-4 max-w-2xl text-[17px] leading-relaxed">
             {r.message}
           </p>
-          {r.clarification ? <p className="mt-2 text-[15px] font-medium">{r.clarification}</p> : null}
+          {/* The mismatch notice and hub choice below say the same thing with actions. */}
+          {r.clarification && !r.campusMismatch && !r.hubAmbiguity ? (
+            <p className="mt-2 text-[15px] font-medium">{r.clarification}</p>
+          ) : null}
+
+          <div className="mt-4 space-y-4 empty:hidden">
+            <CampusMismatchNotice response={r} query={turn.query} />
+            <HubChoice response={r} onAsk={onAsk} />
+          </div>
 
           {r.results.length > 0 ? (
             <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -541,11 +620,13 @@ function TurnView({ turn, onAsk, onRetry, onClear, onAction, ref }: TurnProps) {
             </div>
           )}
 
-          {r.followUps.length > 0 ? (
+          <CampusIntel response={r} currentHubId={hubId} onAsk={onAsk} demoScope={demoScope} />
+
+          {followUpsWithoutHubChoice(r).length > 0 ? (
             <div role="group" aria-label="Refine" className="mt-6">
               <h3 className="text-sm font-medium text-secondary">Refine</h3>
               <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-                {r.followUps.map((f) => (
+                {followUpsWithoutHubChoice(r).map((f) => (
                   <Chip key={f.query} onClick={() => onAsk(f.query)}>
                     {f.label}
                   </Chip>

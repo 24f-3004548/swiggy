@@ -1,5 +1,6 @@
 "use client";
 
+import { hubLabelById } from "@/lib/client/campus";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { DemoBadge } from "@/components/demo-badge";
@@ -61,7 +62,7 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
     return (
       <StatePanel
         headingLevel={1}
-        title={`This restaurant isn't available at ${hub.name}`}
+        title={`This restaurant isn't available at ${hubLabelById(hub.id)}`}
         body="It may not deliver to this pickup hub. Browse what's nearby instead."
         action={{ label: "Explore food", href: "/explore" }}
         secondary={{ label: "Change pickup hub", href: "/onboarding" }}
@@ -92,10 +93,12 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
           hints={[...restaurant.cuisines, restaurant.name]}
           size="lg"
           className="aspect-[2/1] rounded-2xl md:aspect-[4/3]"
+          alt={`Representative dish from ${restaurant.name}`}
+          priority
         />
         <header>
           <p className="flex items-center gap-2 text-sm text-secondary">
-            Pickup at {hub.name}
+            Pickup at {hubLabelById(hub.id)}
             <DemoBadge />
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{restaurant.name}</h1>
@@ -104,6 +107,12 @@ function RestaurantForHub({ id, hub }: { id: string; hub: Hub }) {
             {available.length} of {items.length} {items.length === 1 ? "item" : "items"} available · Solo
             delivery estimated in your cart
           </p>
+          <Link
+            href={`/zero-wait?restaurant=${encodeURIComponent(restaurant.id)}&hub=${encodeURIComponent(hub.id)}`}
+            className="mt-3 inline-flex h-11 items-center text-[15px] font-medium underline underline-offset-4 hover:text-secondary"
+          >
+            Schedule pickup for a class break
+          </Link>
         </header>
       </div>
 

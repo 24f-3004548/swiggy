@@ -3,31 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Activity, CircleUserRound, Compass, House, MapPin, Receipt, Search, ShoppingBag, UsersRound, type LucideIcon } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { useMarketplace } from "@/components/marketplace/marketplace-provider";
-
-type Destination = {
-  href: string;
-  label: string;
-  shortLabel: string;
-  icon: LucideIcon;
-  /** Sidebar only; the bottom bar keeps five destinations. */
-  desktopOnly?: boolean;
-};
-
-// Only destinations that work today. On mobile the cart lives in the header, and
-// Orders and Pulse are reached from Home, Pools and Account.
-const DESTINATIONS: readonly Destination[] = [
-  { href: "/", label: "Home", shortLabel: "Home", icon: House },
-  { href: "/explore", label: "Explore", shortLabel: "Explore", icon: Search },
-  { href: "/food-guide", label: "Food Guide", shortLabel: "Food Guide", icon: Compass },
-  { href: "/pools", label: "Pools", shortLabel: "Pools", icon: UsersRound },
-  { href: "/cart", label: "Cart", shortLabel: "Cart", icon: ShoppingBag, desktopOnly: true },
-  { href: "/login", label: "Account", shortLabel: "Account", icon: CircleUserRound },
-  { href: "/orders", label: "Orders", shortLabel: "Orders", icon: Receipt, desktopOnly: true },
-  { href: "/pulse", label: "Campus Pulse", shortLabel: "Pulse", icon: Activity, desktopOnly: true },
-  { href: "/onboarding", label: "Campus and hub", shortLabel: "Campus", icon: MapPin, desktopOnly: true },
-];
+import { ProfileAvatar } from "@/components/profile/profile-avatar";
+import { useIdentity } from "@/components/profile/use-identity";
+import { BOTTOM_BAR, CAMPUS, PERSONAL, PRIMARY, isActivePath, toolsFor, type Destination } from "./destinations";
 
 type IsActive = (href: string) => boolean;
 
@@ -36,7 +16,7 @@ const NONE_ACTIVE: IsActive = () => false;
 
 function useIsActive(): IsActive {
   const pathname = usePathname();
-  return (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  return (href) => isActivePath(pathname, href);
 }
 
 function useCartCount() {
@@ -48,7 +28,7 @@ function CountBadge({ count, className = "" }: { count: number; className?: stri
   if (count === 0) return null;
   return (
     <span
-      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-white tabular-nums ${className}`}
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-[#141414] tabular-nums ${className}`}
     >
       {count > 9 ? "9+" : count}
     </span>
@@ -71,35 +51,63 @@ function SidebarWithPath() {
   return <SidebarList isActive={useIsActive()} />;
 }
 
+/**
+ * Primary destinations, then Campus and Personal. Operator consoles appear in
+ * a Tools group only for signed-in accounts holding the matching role; the
+ * browser demo lists them in the profile menu instead.
+ */
 function SidebarList({ isActive }: { isActive: IsActive }) {
-  const cartCount = useCartCount();
+  const { roles } = useIdentity();
+  const tools = toolsFor(roles);
+  const groups: { id: string; title: string | null; items: readonly Destination[] }[] = [
+    { id: "primary", title: null, items: PRIMARY },
+    { id: "campus", title: "Campus", items: CAMPUS },
+    { id: "personal", title: "Personal", items: PERSONAL },
+    ...(tools.length ? [{ id: "tools", title: "Tools", items: tools }] : []),
+  ];
   return (
-    <nav aria-label="Main">
-      <ul className="flex flex-col gap-1">
-        {DESTINATIONS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href);
-          const isCart = href === "/cart";
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                aria-label={isCart ? cartLabel(cartCount) : undefined}
-                className={`flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors ${
-                  active
-                    ? "bg-surface font-semibold text-foreground"
-                    : "text-secondary hover:bg-elevated hover:text-foreground"
-                }`}
-              >
-                <Icon aria-hidden="true" className="size-5" strokeWidth={active ? 2.25 : 1.75} />
-                {label}
-                {isCart ? <CountBadge count={cartCount} className="ml-auto" /> : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label="Main" className="flex flex-col gap-4">
+      {groups.map(({ id, title, items }) => {
+        if (!title) return <SidebarLinks key={id} items={items} isActive={isActive} />;
+        const headingId = `nav-${id}`;
+        return (
+          <section key={id} aria-labelledby={headingId}>
+            <h2 id={headingId} className="px-3 pb-1 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+              {title}
+            </h2>
+            <SidebarLinks items={items} isActive={isActive} />
+          </section>
+        );
+      })}
     </nav>
+  );
+}
+
+function SidebarLinks({ items, isActive }: { items: readonly Destination[]; isActive: IsActive }) {
+  return (
+    <ul className="flex flex-col">
+      {items.map(({ href, label, icon: Icon }) => {
+        const active = isActive(href);
+        return (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14.5px] transition-colors ${
+                active ? "font-semibold text-foreground" : "text-secondary hover:bg-surface hover:text-foreground"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full ${active ? "bg-brand" : "bg-transparent"}`}
+              />
+              <Icon aria-hidden="true" className={`size-[18px] ${active ? "text-foreground" : ""}`} strokeWidth={active ? 2.25 : 1.75} />
+              {label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -115,46 +123,61 @@ function BottomWithPath() {
   return <BottomList isActive={useIsActive()} />;
 }
 
+const TAB =
+  "relative flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors active:bg-surface";
+
+/** Home, Explore, Food Guide, Pools and Profile. The cart lives in the header. */
 function BottomList({ isActive }: { isActive: IsActive }) {
-  const cartCount = useCartCount();
+  const { avatar, name, mode } = useIdentity();
+  const profileActive = isActive("/settings");
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
     >
       <ul className="mx-auto flex h-(--nav-height) max-w-md items-stretch">
-        {DESTINATIONS.filter((d) => !d.desktopOnly).map(({ href, shortLabel, icon: Icon }) => {
+        {BOTTOM_BAR.map(({ href, shortLabel, label, icon: Icon }) => {
           const active = isActive(href);
-          const isCart = href === "/cart";
           return (
             <li key={href} className="flex-1">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                aria-label={isCart ? cartLabel(cartCount) : undefined}
-                className={`relative flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors active:bg-surface ${
-                  active ? "font-semibold text-foreground" : "text-secondary"
-                }`}
+                className={`${TAB} ${active ? "font-semibold text-foreground" : "text-secondary"}`}
               >
                 <Icon aria-hidden="true" className="size-5" strokeWidth={active ? 2.25 : 1.75} />
-                {isCart ? (
-                  <CountBadge count={cartCount} className="absolute top-1.5 left-1/2 ml-1.5" />
-                ) : null}
-                {shortLabel}
-                <span
-                  aria-hidden="true"
-                  className={`h-0.5 w-5 rounded-full ${active ? "bg-brand" : "bg-transparent"}`}
-                />
+                {shortLabel ?? label}
+                <span aria-hidden="true" className={`h-0.5 w-5 rounded-full ${active ? "bg-brand" : "bg-transparent"}`} />
               </Link>
             </li>
           );
         })}
+        <li className="flex-1">
+          <Link
+            href="/settings"
+            aria-current={profileActive ? "page" : undefined}
+            className={`${TAB} ${profileActive ? "font-semibold text-foreground" : "text-secondary"}`}
+          >
+            {mode === "loading" ? (
+              <span aria-hidden="true" className="size-[22px] rounded-full bg-surface" />
+            ) : (
+              <ProfileAvatar
+                index={avatar}
+                name={name}
+                size={22}
+                className={profileActive ? "ring-2 ring-foreground" : "ring-1 ring-border-strong"}
+              />
+            )}
+            Profile
+            <span aria-hidden="true" className={`h-0.5 w-5 rounded-full ${profileActive ? "bg-brand" : "bg-transparent"}`} />
+          </Link>
+        </li>
       </ul>
     </nav>
   );
 }
 
-/** Header cart shortcut with the item count. The mobile bottom bar has no cart tab. */
+/** Header cart shortcut with the item count, at every width. */
 export function HeaderCart() {
   const count = useCartCount();
   return (

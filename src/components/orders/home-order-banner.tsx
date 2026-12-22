@@ -32,7 +32,7 @@ export function HomeOrderBanner() {
       href={href}
       className="mt-6 flex items-center gap-4 rounded-2xl border border-foreground px-4 py-3.5 transition-colors hover:bg-elevated"
     >
-      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
+      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white dark:text-[#141414]">
         <Receipt className="size-5" />
       </span>
       <span className="min-w-0 flex-1">

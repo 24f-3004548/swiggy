@@ -36,7 +36,7 @@ export function ReplaceCartDialog({ open, currentRestaurant, newRestaurant, item
         if (open) onCancel();
         returnFocusRef.current?.focus();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground sm:m-auto sm:max-w-md sm:rounded-2xl"
+      className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-raised p-0 text-foreground sm:m-auto sm:max-w-md sm:rounded-2xl"
     >
       <div className="px-5 pt-6 pb-2">
         <h2 id="replace-cart-title" className="text-xl font-semibold tracking-tight">

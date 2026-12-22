@@ -14,7 +14,7 @@ import { GET as analyticsRoute } from "../../../src/app/api/admin/analytics/rout
 import { POST as eventsRoute } from "../../../src/app/api/food-guide/events/route";
 import { POST as guideRoute, searchLimit } from "../../../src/app/api/food-guide/route";
 import { GET as suggestionsRoute } from "../../../src/app/api/food-guide/suggestions/route";
-import { syntheticAnalytics } from "../../../src/lib/analytics/repository";
+import { OPERATIONS_METRIC_KEYS, syntheticAnalytics } from "../../../src/lib/analytics/repository";
 import { METRIC_DEFINITIONS } from "../../../src/lib/analytics/definitions";
 
 const ORIGIN = "http://localhost:3000";
@@ -161,20 +161,105 @@ describe("GET /api/admin/analytics", () => {
     });
   });
 
+  const OPERATIONS_KEYS: string[] = [...OPERATIONS_METRIC_KEYS];
+  const campusValues = Object.fromEntries(
+    Object.keys(METRIC_DEFINITIONS)
+      .filter((key) => !OPERATIONS_KEYS.includes(key))
+      .map((key) => [key, null]),
+  );
+  const operationsValues = Object.fromEntries(OPERATIONS_KEYS.map((key) => [key, null]));
+
+  /** Answers campus_analytics and operations_analytics separately, as the database does. */
+  function analyticsClient(
+    campus: { data: unknown; error: unknown },
+    operations: { data: unknown; error: unknown },
+  ) {
+    const client = signedIn({ data: null, error: null }, { role: "admin" });
+    client.rpc = vi.fn(async (name: string) => {
+      if (name === "campus_analytics") return campus;
+      if (name === "operations_analytics") return operations;
+      throw new Error(`unexpected rpc ${name}`);
+    }) as unknown as typeof client.rpc;
+    return client;
+  }
+
   it("adds definitions and kinds to observed values", async () => {
-    const values = Object.fromEntries(Object.keys(METRIC_DEFINITIONS).map((key) => [key, null]));
-    createClient.mockResolvedValue(
-      signedIn(
-        { data: { ...values, completedPooledOrders: 4, poolCompletionRate: "62.5", series: [], restaurants: [], hubs: [] }, error: null },
-        { role: "admin" },
-      ),
+    const client = analyticsClient(
+      {
+        data: { ...campusValues, completedPooledOrders: 4, poolCompletionRate: "62.5", series: [], restaurants: [], hubs: [] },
+        error: null,
+      },
+      { data: operationsValues, error: null },
     );
+    createClient.mockResolvedValue(client);
     const { status, body } = await read(await analyticsRoute(request("/api/admin/analytics?range=all")));
     expect(status).toBe(200);
     expect(body.metrics.completedPooledOrders).toMatchObject({ value: 4, kind: "observed", unit: "count" });
     expect(body.metrics.poolCompletionRate.value).toBe(62.5);
     expect(body.metrics.estimatedSavingsPaise.kind).toBe("estimate");
     expect(body.metrics.averageFillSeconds.value).toBeNull();
+    expect(client.rpc).toHaveBeenCalledWith("campus_analytics", { p_range: "all" });
+    expect(client.rpc).toHaveBeenCalledWith("operations_analytics", { p_range: "all" });
+  });
+
+  it("merges the operations metrics with their definitions", async () => {
+    createClient.mockResolvedValue(
+      analyticsClient(
+        { data: { ...campusValues, series: [], restaurants: [], hubs: [] }, error: null },
+        {
+          data: {
+            ...operationsValues,
+            scheduledWindows: 12,
+            scheduledPunctualityRate: "91.7",
+            reservationsCreated: 40,
+            reservationCancellationRate: 5,
+            routineParticipants: null,
+            socialEventJoins: 7,
+            operationalIssues: 2,
+            safetyReports: 1,
+            vendorDelayedWindows: 1,
+            checkoutFailures: 3,
+          },
+          error: null,
+        },
+      ),
+    );
+    const { status, body } = await read(await analyticsRoute(request("/api/admin/analytics?range=7d")));
+    expect(status).toBe(200);
+    expect(Object.keys(body.metrics).sort()).toEqual(Object.keys(METRIC_DEFINITIONS).sort());
+    expect(body.metrics.scheduledWindows).toMatchObject({ value: 12, kind: "observed", unit: "count" });
+    expect(body.metrics.scheduledPunctualityRate).toMatchObject({ value: 91.7, kind: "observed", unit: "percent" });
+    expect(body.metrics.reservationCancellationRate).toMatchObject({ value: 5, unit: "percent" });
+    expect(body.metrics.routineParticipants).toMatchObject({ value: null, unit: "students" });
+    expect(body.metrics.checkoutFailures.value).toBe(3);
+    expect(body.metrics.scheduledPunctualityRate.definition).toMatch(/no recorded delay/);
+  });
+
+  it("maps an operations_analytics refusal to 403 even when campus analytics succeeds", async () => {
+    createClient.mockResolvedValue(
+      analyticsClient(
+        { data: { ...campusValues, series: [], restaurants: [], hubs: [] }, error: null },
+        { data: null, error: { code: "QA403", message: "x" } },
+      ),
+    );
+    expect(await read(await analyticsRoute(request("/api/admin/analytics")))).toMatchObject({
+      status: 403,
+      body: { error: { code: "forbidden" } },
+    });
+  });
+
+  it("hides unexpected operations errors", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    createClient.mockResolvedValue(
+      analyticsClient(
+        { data: { ...campusValues, series: [], restaurants: [], hubs: [] }, error: null },
+        { data: null, error: { code: "42P01", message: "relation missing" } },
+      ),
+    );
+    const response = await read(await analyticsRoute(request("/api/admin/analytics")));
+    expect(response).toMatchObject({ status: 500, body: { error: { code: "internal_error" } } });
+    expect(JSON.stringify(response.body)).not.toMatch(/relation/);
+    spy.mockRestore();
   });
 
   it("validates range and dataset", async () => {
@@ -194,6 +279,24 @@ describe("synthetic analytics", () => {
   it("contains no student-level data", () => {
     const text = JSON.stringify(syntheticAnalytics("all"));
     expect(text).not.toMatch(/user|email|pickup|code|query"/i);
+  });
+
+  it("includes labelled synthetic operations metrics", () => {
+    const result = syntheticAnalytics("30d", new Date("2026-12-21T10:00:00Z"));
+    expect(result.dataset).toBe("synthetic");
+    for (const key of OPERATIONS_METRIC_KEYS) {
+      expect(result.metrics[key].kind).toBe("observed");
+      expect(typeof result.metrics[key].value).toBe("number");
+    }
+    expect(result.metrics.scheduledPunctualityRate.value).toBeGreaterThanOrEqual(0);
+    expect(result.metrics.scheduledPunctualityRate.value).toBeLessThanOrEqual(100);
+  });
+
+  it("states what every operations metric counts", () => {
+    for (const key of OPERATIONS_METRIC_KEYS) {
+      expect(METRIC_DEFINITIONS[key].definition.length).toBeGreaterThan(40);
+    }
+    expect(METRIC_DEFINITIONS.routineParticipants.definition).toMatch(/fewer than 3/);
   });
 
   it("labels the savings as an illustrative estimate", () => {

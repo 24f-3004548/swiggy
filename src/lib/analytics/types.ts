@@ -28,7 +28,18 @@ export type MetricKey =
   | "recommendationActions"
   | "foodGuideActionRate"
   | "checkoutCompletionRate"
-  | "cancellationRate";
+  | "cancellationRate"
+  // Operations (issue #18), computed in public.operations_analytics.
+  | "scheduledWindows"
+  | "scheduledPunctualityRate"
+  | "reservationsCreated"
+  | "reservationCancellationRate"
+  | "routineParticipants"
+  | "socialEventJoins"
+  | "operationalIssues"
+  | "safetyReports"
+  | "vendorDelayedWindows"
+  | "checkoutFailures";
 
 export type AnalyticsRange = "7d" | "30d" | "all";
 export type AnalyticsDataset = "observed" | "synthetic";

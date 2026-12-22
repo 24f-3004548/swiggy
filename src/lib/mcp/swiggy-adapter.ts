@@ -5,35 +5,76 @@
  * display-only listings. It never calls cart, order, address, coupon or
  * payment tools, and user text never chooses a tool or destination.
  */
+import { z } from "zod";
 import { ProviderError } from "@/lib/food-guide/provider";
 import type { LiveListing } from "@/lib/food-guide/types";
 import { listingsPayloadSchema, queryInputSchema, type RawListing } from "./schemas";
 import type { McpCapabilities, McpSession, McpToolDefinition } from "./types";
 
-/** The only tools this app may call, in order of preference. All are reads. */
-export const READ_ONLY_ALLOWLIST = ["search_menu", "search_restaurants"] as const;
+/** The only tools this app may call. All are reads; nothing here touches carts, orders, addresses or payment. */
+export const READ_ONLY_ALLOWLIST = ["search_menu", "search_restaurants", "get_restaurant_menu"] as const;
+export type ReadOnlyTool = (typeof READ_ONLY_ALLOWLIST)[number];
+
+/** Text-query search tools, in order of preference. */
+const QUERY_SEARCH_TOOLS = ["search_menu", "search_restaurants"] as const;
 
 export const MCP_CALL_TIMEOUT_MS = 3500;
 const MAX_LISTINGS = 5;
 
-export function discoverCapabilities(tools: readonly McpToolDefinition[]): McpCapabilities {
+const objectInputSchema = z.object({
+  type: z.literal("object"),
+  properties: z.record(z.string(), z.unknown()).optional(),
+  required: z.array(z.string()).optional(),
+});
+
+/**
+ * Checks one allowlisted tool as the server describes it: it must be offered,
+ * not annotated as writing or destructive, take an object input, and require
+ * nothing beyond the inputs this app sends. Anything not on the allowlist is
+ * refused regardless of its annotations.
+ */
+export function checkReadOnlyTool(
+  tools: readonly McpToolDefinition[],
+  name: string,
+  provided: readonly string[],
+): { ok: true; tool: McpToolDefinition } | { ok: false; reason: string } {
+  if (!(READ_ONLY_ALLOWLIST as readonly string[]).includes(name)) return { ok: false, reason: "not on the read-only allowlist" };
+  const tool = tools.find((candidate) => candidate.name === name);
+  if (!tool) return { ok: false, reason: "not offered by this server" };
+  if (tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint === true) {
+    return { ok: false, reason: "not annotated as read-only" };
+  }
+  const input = objectInputSchema.safeParse(tool.inputSchema);
+  if (!input.success) return { ok: false, reason: "input schema is not an object" };
+  const extra = (input.data.required ?? []).filter((field) => !provided.includes(field));
+  if (extra.length > 0) return { ok: false, reason: `requires inputs this app does not collect: ${extra.join(", ")}` };
+  return { ok: true, tool };
+}
+
+/**
+ * Picks the preferred text-search tool. `provided` lists the inputs the caller
+ * will send; a tool requiring anything else is refused.
+ */
+export function discoverCapabilities(
+  tools: readonly McpToolDefinition[],
+  provided: readonly string[] = ["query"],
+): McpCapabilities {
   const refused: McpCapabilities["refused"] = [];
   let searchTool: string | null = null;
-  for (const name of READ_ONLY_ALLOWLIST) {
+  for (const name of QUERY_SEARCH_TOOLS) {
     const tool = tools.find((candidate) => candidate.name === name);
     if (!tool) continue;
     if (tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint === true) {
       refused.push({ name, reason: "not annotated as read-only" });
       continue;
     }
-    const input = queryInputSchema.safeParse(tool.inputSchema);
-    if (!input.success) {
+    if (!queryInputSchema.safeParse(tool.inputSchema).success) {
       refused.push({ name, reason: "input schema has no text query" });
       continue;
     }
-    const extra = (input.data.required ?? []).filter((field) => field !== "query");
-    if (extra.length > 0) {
-      refused.push({ name, reason: `requires inputs this app does not collect: ${extra.join(", ")}` });
+    const check = checkReadOnlyTool(tools, name, provided);
+    if (!check.ok) {
+      refused.push({ name, reason: check.reason });
       continue;
     }
     searchTool ??= name;
@@ -41,7 +82,7 @@ export function discoverCapabilities(tools: readonly McpToolDefinition[]): McpCa
   return { searchTool, refused };
 }
 
-function payloadOf(result: { structuredContent?: unknown; content?: unknown }): unknown {
+export function payloadOf(result: { structuredContent?: unknown; content?: unknown }): unknown {
   if (result.structuredContent !== undefined) return result.structuredContent;
   if (Array.isArray(result.content)) {
     const text = result.content.find(

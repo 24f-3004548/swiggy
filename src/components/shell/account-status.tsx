@@ -1,37 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { sessionMode, useSession } from "@/components/session/session-provider";
 
-/** Sidebar footer: which mode this browser is in, with sign-in or sign-out. */
+/** One muted line under the profile row; the demo chip and menu carry the rest. */
 export function AccountStatus() {
   const { state } = useSession();
   const mode = sessionMode(state);
-
-  if (mode === "account") {
-    return (
-      <div className="px-3 text-[13px] leading-snug text-secondary">
-        <p className="font-medium text-foreground">Signed in with a test account</p>
-        <p className="mt-1">Restaurants and prices are simulated. Nothing is ordered or charged.</p>
-        <Link href="/login" className="mt-2 inline-block font-medium text-foreground underline underline-offset-4">
-          Account and sign out
-        </Link>
-      </div>
-    );
-  }
-  if (mode === "signed-out") {
-    return (
-      <div className="px-3 text-[13px] leading-snug text-secondary">
-        <p>Signed out.</p>
-        <Link href="/login" className="mt-2 inline-block font-medium text-foreground underline underline-offset-4">
-          Sign in
-        </Link>
-      </div>
-    );
-  }
+  const detail = mode === "demo" ? "Simulated demo, nothing is charged" : mode === "account" ? "Simulated prices, nothing is charged" : null;
   return (
-    <p className="px-3 text-[13px] leading-snug text-secondary">
-      Demo mode. Restaurants, pools and prices are simulated. Nothing is ordered or charged.
+    <p className="px-3 text-[11.5px] leading-snug text-muted">
+      Independent competition prototype
+      {detail ? <span className="sr-only">. {detail}.</span> : null}
     </p>
   );
 }

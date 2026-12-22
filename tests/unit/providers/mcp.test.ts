@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ProviderError } from "../../../src/lib/food-guide/provider";
-import { getMcpConfig } from "../../../src/lib/mcp/client";
+import { getSwiggyMcpUrl, McpProviderError, parseRetryAfter } from "../../../src/lib/mcp/client";
 import { FIXTURE_TOOLS, MockMcpSession } from "../../../src/lib/mcp/mock-adapter";
-import { discoverCapabilities, READ_ONLY_ALLOWLIST, searchListings } from "../../../src/lib/mcp/swiggy-adapter";
+import {
+  checkReadOnlyTool,
+  discoverCapabilities,
+  READ_ONLY_ALLOWLIST,
+  searchListings,
+} from "../../../src/lib/mcp/swiggy-adapter";
 
 /** MCP adapter boundary, verified with fixtures. No live Swiggy connection is made. */
 
@@ -74,20 +79,69 @@ describe("searchListings", () => {
   });
 });
 
-describe("getMcpConfig", () => {
-  it("needs both settings", () => {
-    expect(getMcpConfig({})).toBeNull();
-    expect(getMcpConfig({ SWIGGY_MCP_URL: "https://mcp.swiggy.com/food" })).toBeNull();
-    expect(getMcpConfig({ SWIGGY_MCP_TOKEN: "token" })).toBeNull();
+describe("checkReadOnlyTool", () => {
+  const coords = { type: "object", properties: { query: { type: "string" }, latitude: {}, longitude: {} }, required: ["query", "latitude", "longitude"] };
+
+  it("allows a read-only tool whose required inputs are a subset of what is sent", () => {
+    const tools = [{ name: "search_restaurants", inputSchema: coords, annotations: { readOnlyHint: true } }];
+    expect(checkReadOnlyTool(tools, "search_restaurants", ["query", "latitude", "longitude", "offset"]).ok).toBe(true);
+    expect(checkReadOnlyTool(tools, "search_restaurants", ["query"])).toEqual({
+      ok: false,
+      reason: "requires inputs this app does not collect: latitude, longitude",
+    });
   });
 
-  it("accepts only the Swiggy MCP host over HTTPS, or a local server", () => {
-    const token = { SWIGGY_MCP_TOKEN: "token" };
-    expect(getMcpConfig({ ...token, SWIGGY_MCP_URL: "https://mcp.swiggy.com/food" })?.url.href).toBe("https://mcp.swiggy.com/food");
-    expect(getMcpConfig({ ...token, SWIGGY_MCP_URL: "http://localhost:8787/mcp" })).not.toBeNull();
-    expect(getMcpConfig({ ...token, SWIGGY_MCP_URL: "http://mcp.swiggy.com/food" })).toBeNull();
-    expect(getMcpConfig({ ...token, SWIGGY_MCP_URL: "https://evil.example/mcp" })).toBeNull();
-    expect(getMcpConfig({ ...token, SWIGGY_MCP_URL: "https://mcp.swiggy.com.evil.example/" })).toBeNull();
-    expect(getMcpConfig({ ...token, SWIGGY_MCP_URL: "not a url" })).toBeNull();
+  it("includes the restaurant menu read and nothing that writes", () => {
+    expect(READ_ONLY_ALLOWLIST).toContain("get_restaurant_menu");
+    for (const name of ["place_food_order", "update_food_cart", "get_addresses", "apply_coupon"]) {
+      expect(READ_ONLY_ALLOWLIST as readonly string[]).not.toContain(name);
+    }
+  });
+
+  it("refuses destructive and non-allowlisted tools even when the server lists them as read-only", () => {
+    const tools = [
+      ...FIXTURE_TOOLS,
+      { name: "get_addresses", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } },
+      { name: "get_restaurant_menu", inputSchema: { type: "object" }, annotations: { destructiveHint: true } },
+    ];
+    expect(checkReadOnlyTool(tools, "place_food_order", ["query"])).toEqual({ ok: false, reason: "not on the read-only allowlist" });
+    expect(checkReadOnlyTool(tools, "update_food_cart", [])).toEqual({ ok: false, reason: "not on the read-only allowlist" });
+    expect(checkReadOnlyTool(tools, "get_addresses", [])).toEqual({ ok: false, reason: "not on the read-only allowlist" });
+    expect(checkReadOnlyTool(tools, "get_restaurant_menu", [])).toEqual({ ok: false, reason: "not annotated as read-only" });
+    expect(checkReadOnlyTool([], "search_menu", ["query"])).toEqual({ ok: false, reason: "not offered by this server" });
+  });
+});
+
+describe("getSwiggyMcpUrl", () => {
+  it("defaults to the production Food server and needs no shared token", () => {
+    expect(getSwiggyMcpUrl({})?.href).toBe("https://mcp.swiggy.com/food");
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_TOKEN: "ignored" })?.href).toBe("https://mcp.swiggy.com/food");
+  });
+
+  it("accepts only Swiggy MCP hosts over HTTPS, or a local server", () => {
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "https://mcp-staging.swiggy.com/food" })?.href).toBe("https://mcp-staging.swiggy.com/food");
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "http://localhost:8787/mcp" })).not.toBeNull();
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "http://mcp.swiggy.com/food" })).toBeNull();
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "https://evil.example/mcp" })).toBeNull();
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "https://mcp.swiggy.com.evil.example/" })).toBeNull();
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "https://user:pw@mcp.swiggy.com/food" })).toBeNull();
+    expect(getSwiggyMcpUrl({ SWIGGY_MCP_URL: "not a url" })).toBeNull();
+  });
+});
+
+describe("MCP errors", () => {
+  it("parses Retry-After as seconds or an HTTP date, bounded", () => {
+    expect(parseRetryAfter("12")).toBe(12);
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter("soon")).toBeNull();
+    expect(parseRetryAfter("999999")).toBe(3600);
+    const now = Date.parse("2026-12-22T10:00:00Z");
+    expect(parseRetryAfter("Tue, 22 Dec 2026 10:00:30 GMT", now)).toBe(30);
+  });
+
+  it("carries the HTTP status and retry hint", () => {
+    const error = new McpProviderError("rate_limited", 429, 7);
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).toMatchObject({ kind: "rate_limited", status: 429, retryAfterSeconds: 7, retryable: true });
   });
 });

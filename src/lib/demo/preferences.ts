@@ -20,6 +20,9 @@ export type Preferences = {
   hubId: string;
   dietary: DietaryPreference | null;
   budgetPaise: number | null;
+  /** Optional so older saved preferences still parse. Absent means unchanged on save. */
+  language?: "en" | "hi" | "hinglish" | null;
+  theme?: "light" | "dark" | "system" | null;
 };
 
 const storedShape = z.object({

@@ -8,6 +8,7 @@ import type { DietaryPreference } from "@/lib/demo/preferences";
 import type { DietaryTag } from "@/lib/demo/fixture";
 
 export type GuideSort = "best" | "cheapest";
+export type GuideMealTime = "breakfast" | "lunch" | "dinner" | "late";
 
 export type GuideIntent = {
   /** Maximum complete estimate (food, packaging, tax and delivery), in paise. */
@@ -27,10 +28,25 @@ export type GuideIntent = {
   zeroDelivery: boolean;
   /** "with my roommate" → 2. Informational; pools still need real members. */
   groupSize: number | null;
-  /** A hub named in the query, e.g. "near Gate 2". Null means the request hub. */
+  /**
+   * The single, unambiguous hub the student named, e.g. "near Gate 2" or
+   * "Hostel 5". Null when no hub was named or the name was ambiguous.
+   * Results move to it only when it is on the same campus as the request hub.
+   */
   hubId: string | null;
   sort: GuideSort;
+  /** Campus the student referred to ("New Campus", "Hostel 5"). "TISS" alone sets none. Rules only. */
+  campusId: string | null;
+  /** Every hub the text could mean, e.g. both Main Gates for "main gate". Rules only. */
+  mentionedHubIds: string[];
+  mealTime: GuideMealTime | null;
+  /** The student wants to order ahead ("schedule", "book", "pehle se"). */
+  wantsSchedule: boolean;
+  /** Campus-local "HH:mm" (24 h) the student named, e.g. "1 PM" → "13:00". Rules only. */
+  desiredTime: string | null;
 };
+
+export type GuideHubOption = { hubId: string; campusId: string; label: string };
 
 /** Pool summary the browser sends in demo mode only. Ignored for signed-in accounts. */
 export type DemoPoolHint = {
@@ -107,8 +123,36 @@ export type GuideResult = {
 export type LiveListing = {
   name: string;
   restaurantName: string;
+  /** Always null for Swiggy: its price unit is undocumented, so it is never converted to paise. */
   pricePaise: number | null;
+  /** The price exactly as Swiggy reported it, for display only ("as reported"). */
+  providerPrice?: { amount: number; unit: "as_reported" } | null;
   url: string | null;
+};
+
+/**
+ * A Zero-Wait pickup window suggested for a recommended restaurant at the
+ * results hub. Read-only: Food Guide never reserves a window.
+ */
+export type GuideScheduleWindow = {
+  /** Same as slotId. */
+  id: string;
+  slotId: string;
+  hubId: string;
+  campusId: string;
+  restaurantId: string;
+  restaurantName: string;
+  /** ISO UTC. */
+  startsAt: string;
+  endsAt: string;
+  estimatedArrival: { from: string; to: string };
+  status: "open" | "limited";
+  remaining: number | null;
+  desiredTime: string | null;
+  /** Solo estimate for the top recommended dish from this restaurant, priced with the hub's fee schedule. Never a reservation price. */
+  estimatedTotalPaise: number;
+  verified: true;
+  simulated: true;
 };
 
 export type ProviderState = "unconfigured" | "ok" | "failed" | "skipped";
@@ -122,9 +166,18 @@ export type GuideResponse = {
   /** One or two sentences. Never contains model-written prices. */
   message: string;
   clarification: string | null;
+  /**
+   * The student named a hub or campus other than the one they are ordering
+   * for. Results stay at the request hub; switching is the UI's job.
+   */
+  campusMismatch: { mentionedCampusId: string; mentionedHubId: string | null; currentCampusId: string } | null;
+  /** A hub name that exists on more than one campus, e.g. "Main Gate". Results stay at the request hub. */
+  hubAmbiguity: { label: string; options: GuideHubOption[] } | null;
   results: GuideResult[];
   followUps: { label: string; query: string }[];
   liveListings: LiveListing[];
+  /** Zero-Wait windows at the results hub (account mode). Always an array; empty in demo mode. */
+  zeroWaitWindows: GuideScheduleWindow[];
   provenance: {
     intent: "sarvam" | "rules";
     catalog: "database" | "demo";

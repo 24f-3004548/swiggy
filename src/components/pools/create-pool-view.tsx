@@ -17,6 +17,7 @@ import { formatRupees } from "@/lib/demo/format";
 import { getDeliveryFeePerStudent } from "@/lib/pricing";
 import { PoolsSkeleton } from "./pools-view";
 import { usePools } from "./pools-provider";
+import { hubLabelById } from "@/lib/client/campus";
 
 const CAPACITIES = Array.from(
   { length: POOL_CAPACITY_MAX - POOL_CAPACITY_MIN + 1 },
@@ -91,7 +92,7 @@ function CreateForHub({ hub }: { hub: Hub }) {
         {back}
         <StatePanel
           headingLevel={1}
-          title={`You're already in a pool at ${hub.name}`}
+          title={`You're already in a pool at ${hubLabelById(hub.id)}`}
           body="You can be in one pool at a time at each hub. Leave it first to start another."
           action={{ label: "Go to your pool", href: `/pools/${membership.id}` }}
         />
@@ -108,7 +109,7 @@ function CreateForHub({ hub }: { hub: Hub }) {
         {back}
         <StatePanel
           headingLevel={1}
-          title={`No restaurants deliver to ${hub.name} right now`}
+          title={`No restaurants deliver to ${hubLabelById(hub.id)} right now`}
           body="Pools need a restaurant that serves this pickup hub."
           action={{ label: "Change pickup hub", href: "/onboarding" }}
         />
@@ -169,7 +170,7 @@ function CreateForHub({ hub }: { hub: Hub }) {
           {simulated ? <DemoBadge label="Demo simulation" /> : null}
         </h1>
         <p className="mt-2 max-w-xl text-[15px] text-secondary">
-          You join it straight away. Others at {hub.name} can join until it closes, and each student keeps a
+          You join it straight away. Others at {hubLabelById(hub.id)} can join until it closes, and each student keeps a
           private cart.
         </p>
       </header>
@@ -230,7 +231,7 @@ function CreateForHub({ hub }: { hub: Hub }) {
             <p className="mt-2 flex items-center gap-2 text-[15px]">
               <MapPin aria-hidden="true" className="size-4 text-secondary" />
               <span>
-                <span className="font-semibold">{hub.name}</span>
+                <span className="font-semibold">{hubLabelById(hub.id)}</span>
                 <span className="text-secondary"> · {hub.location}</span>
               </span>
             </p>
